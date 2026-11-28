@@ -1,19 +1,20 @@
-# S14, S16, S19 y S20 / Hitos 2 y 3: Esquema, carga desde CSV, reportes y normalización
+# S14, S16, S19, S20 y S22 / Hitos 2, 3 y 4: Esquema, carga desde CSV, reportes, normalización y lógica en la base de datos
 
 **Asignatura:** Bases de Datos (750006C), Universidad del Valle
-**Sesiones 14, 16, 19 y 20** · Grupo 2
+**Sesiones 14, 16, 19, 20 y 22** · Grupo 2
 
 ## Integrantes del equipo
 
-| Nombre del estudiante | Código |
-|---|---|
-| Alejandro Valencia | 2515411-2724 |
-| Nicolas Velasco | 2521994-2724 |
+| Nombre del estudiante   | Código       |
+| ----------------------- | ------------ |
+| Alejandro Valencia      | 2515411-2724 |
+| Nicolas Velasco         | 2521994-2724 |
 | María Alejandra Pizarro | 2519474-2724 |
+| Daniel Toro             | 2521005-2724 |
 
 ## Qué contiene este repositorio
 
-El esquema de la biblioteca como script de arranque del entorno Docker y la carga de los CSV semilla (libros y lectores), incluidos los archivos con errores intencionales. La carga sigue el patrón **tabla de paso → validación → tabla final → bitácora de rechazos**, todo dentro de una transacción. Para S16 incluye además los datos de prueba y los cuatro reportes de préstamos (más prestados, lectores que más leen, morosos y préstamos en mora), con su tabla de verificación. Para S19 y S20 (Hito 3) incluye el análisis de normalización del esquema, el esquema ya normalizado, la migración `normalizacion.sql` que lleva una base del Hito 2 a ese esquema y el documento de normalización.
+El esquema de la biblioteca como script de arranque del entorno Docker y la carga de los CSV semilla (libros y lectores), incluidos los archivos con errores intencionales. La carga sigue el patrón **tabla de paso → validación → tabla final → bitácora de rechazos**, todo dentro de una transacción. Para S16 incluye además los datos de prueba y los cuatro reportes de préstamos (más prestados, lectores que más leen, morosos y préstamos en mora), con su tabla de verificación. Para S19 y S20 (Hito 3) incluye el análisis de normalización del esquema, el esquema ya normalizado, la migración `normalizacion.sql` que lleva una base del Hito 2 a ese esquema y el documento de normalización. Para S22 (Hito 4) incluye la lógica de negocio dentro de la base: dos funciones de apoyo, el trigger `prestamo_validar_trg` y los procedimientos `registrar_prestamo` y `registrar_devolucion` (`programacion.sql`), con sus pruebas (`pruebas-programacion.sql`) y la salida de esas pruebas.
 
 ## Estructura
 
@@ -24,7 +25,8 @@ El esquema de la biblioteca como script de arranque del entorno Docker y la carg
 ├── postgres/
 │   ├── init/
 │   │   ├── 01_esquema.sql              # esquema normalizado, Hito 3 (corre solo con la base vacía)
-│   │   └── 02_roles.sql                # los 4 perfiles: lector, bibliotecario, administrador, auditor
+│   │   ├── 02_roles.sql                # los 4 perfiles: lector, bibliotecario, administrador, auditor
+│   │   └── 03_programacion.sql         # Hito 4: funciones, procedimientos y trigger (copia de programacion.sql)
 │   └── scripts/
 │       ├── carga-libros.sql
 │       ├── carga-lectores.sql
@@ -32,6 +34,8 @@ El esquema de la biblioteca como script de arranque del entorno Docker y la carg
 │       ├── datos-prueba.sql            # préstamos de prueba para los 8 casos (parte B de S16)
 │       ├── reportes.sql                # los cuatro reportes con sus decisiones (parte B de S16)
 │       ├── normalizacion.sql           # migración del Hito 3: de la base del Hito 2 a la normalizada (S20)
+│       ├── programacion.sql            # Hito 4: funciones, procedimientos y trigger (se puede repetir) (S22)
+│       ├── pruebas-programacion.sql    # Hito 4: casos que deben pasar y casos que deben fallar (S22)
 │       └── datos/                      # CSV semilla, CSV propio y CSV de la prueba
 ├── entregas/
 │   ├── S16/
@@ -42,7 +46,7 @@ El esquema de la biblioteca como script de arranque del entorno Docker y la carg
 │   └── S20/
 │       └── hito3-normalizacion.md      # documento de normalización (Hito 3)
 └── docs/
-    └── salidas/                        # salida de psql de cada carga y de la migración
+    └── salidas/                        # salida de psql de cada carga, de la migración y de las pruebas
         ├── 01-libros-limpio.txt
         ├── 02-libros-con-errores.txt
         ├── 03-lectores-con-errores.txt
@@ -50,7 +54,8 @@ El esquema de la biblioteca como script de arranque del entorno Docker y la carg
         ├── 05-prueba-ultima-linea-defensa.txt
         ├── 06-reportes-parte-b.txt     # reportes sobre una base creada con el init del Hito 3 (S16)
         ├── 07-migracion-hito3.txt      # salida de la migración normalizacion.sql (Hito 3)
-        └── 08-reportes-hito3.txt       # reportes sobre la base ya migrada (Hito 3)
+        ├── 08-reportes-hito3.txt       # reportes sobre la base ya migrada (Hito 3)
+        └── 09-pruebas-programacion-hito4.txt  # pruebas de funciones, procedimientos y trigger (Hito 4)
 ```
 
 ## Guía de ejecución
@@ -120,7 +125,7 @@ cmd /c "docker compose exec -T postgres psql -U curso -d curso -P pager=off -f /
 
 ### 4. Guardar la salida de cada carga (`docs/salidas/`)
 
-Los archivos `01` a `05` de `docs/salidas/` se generan con la base recién creada (sección 1), en este orden. `cmd /c` guarda el texto tal como lo entrega `psql` y conserva las tildes; con `Out-File` salen dañadas. La salida `06` se guarda con el comando de la sección 3, y las salidas `07` y `08` con los comandos de la sección 5.
+Los archivos `01` a `05` de `docs/salidas/` se generan con la base recién creada (sección 1), en este orden. `cmd /c` guarda el texto tal como lo entrega `psql` y conserva las tildes; con `Out-File` salen dañadas. La salida `06` se guarda con el comando de la sección 3, las salidas `07` y `08` con los comandos de la sección 5, y la `09` con el de la sección 6.
 
 ```powershell
 New-Item -ItemType Directory -Force docs\salidas
@@ -193,34 +198,84 @@ La salida 06 (reportes sobre una base creada desde el init del Hito 3) y la 08 (
 docker compose exec postgres psql -U curso -d curso -P pager=off -c 'EXPLAIN ANALYZE SELECT * FROM biblioteca.libro_disponibilidad;'
 ```
 
+### 6. Hito 4: funciones, procedimientos y trigger (S22)
+
+`postgres/init/03_programacion.sql` es una copia idéntica de `postgres/scripts/programacion.sql`. En una base nueva (sección 1) corre solo, después de `01_esquema.sql` y `02_roles.sql`, así que el trigger ya queda activo antes de cargar cualquier dato. En una base que ya existe, se aplica a mano; `programacion.sql` se puede correr cuantas veces se quiera (usa `CREATE OR REPLACE` y `DROP TRIGGER IF EXISTS`):
+
+```bash
+docker compose exec postgres psql -U curso -d curso -v ON_ERROR_STOP=1 -f /scripts/programacion.sql
+```
+
+**Probar el init con el archivo nuevo.** Igual que en la sección 5, en una base aparte (`01_esquema.sql` empieza con `DROP SCHEMA biblioteca CASCADE`, así que nunca debe correrse contra `curso` si tiene datos):
+
+```bash
+docker compose exec postgres psql -U curso -d curso -c "CREATE DATABASE prueba_init;"
+docker compose exec postgres psql -U curso -d prueba_init -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/01_esquema.sql
+docker compose exec postgres psql -U curso -d prueba_init -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/02_roles.sql
+docker compose exec postgres psql -U curso -d prueba_init -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/03_programacion.sql
+
+# Las funciones, los procedimientos y el trigger
+docker compose exec postgres psql -U curso -d prueba_init -c '\df biblioteca.*' -c "SELECT tgname, tgrelid::regclass FROM pg_trigger WHERE NOT tgisinternal;"
+
+docker compose exec postgres psql -U curso -d curso -c "DROP DATABASE prueba_init;"
+```
+
+**Correr las pruebas.** Requiere haber corrido antes las cargas limpias de libros y lectores (pasos 1 y 3 de la sección 2). `pruebas-programacion.sql` corre `datos-prueba.sql` al empezar y al terminar, así que se puede repetir y deja la base como estaba:
+
+```bash
+docker compose exec postgres psql -U curso -d curso -P pager=off -f /scripts/pruebas-programacion.sql
+```
+
+Las pruebas provocan 8 errores a propósito; en cada uno el `ERROR` es el resultado esperado (el caso debe fallar). Los casos válidos terminan en `CALL` o `INSERT 0 1`.
+
+| Sección | Caso que debe fallar | Mensaje esperado |
+|---|---|---|
+| 2. `registrar_prestamo` | Lector en mora | `El lector N tiene prestamos en mora y no puede solicitar nuevos prestamos` |
+| 2. `registrar_prestamo` | Ejemplar que ya está prestado | `El ejemplar N no esta disponible para prestamo` |
+| 2. `registrar_prestamo` | Una cuenta con rol `lector` intenta registrar | `El usuario N no tiene permisos para registrar prestamos` |
+| 3. Trigger | `INSERT` directo sobre un ejemplar con préstamo abierto | `El ejemplar N ya tiene un prestamo abierto` |
+| 3. Trigger | `INSERT` directo con `fecha_limite` anterior a `fecha_prestamo` | `La fecha limite (…) no puede ser anterior a la fecha de prestamo (…)` |
+| 4. `registrar_devolucion` | Devolver dos veces el mismo préstamo | `El prestamo N ya tiene una devolucion registrada` |
+| 4. `registrar_prestamo` | Prestar un ejemplar que quedó `dañado` | `El ejemplar N no esta disponible para prestamo` |
+| 4. Trigger | `INSERT` directo sobre ese ejemplar `dañado` | `El ejemplar N no esta en buen estado fisico (estado: dañado)` |
+
+**Guardar la salida (`09`).** Con `docker compose exec -T` el resultado y los errores llegan por separado y, al guardarlos con `>`, los errores pueden quedar debajo del encabezado de otra sección. Para que cada error salga en su lugar, se juntan los dos flujos dentro del contenedor y se copia el archivo:
+
+```powershell
+docker compose exec -T postgres sh -c "psql -U curso -d curso -P pager=off -f /scripts/pruebas-programacion.sql > /tmp/09.txt 2>&1"
+docker compose cp postgres:/tmp/09.txt docs\salidas\09-pruebas-programacion-hito4.txt
+```
+
+Los números de `id_prestamo` y de ejemplar que aparecen en los mensajes cambian de una corrida a otra (son identidades de la base); lo que debe coincidir es qué casos pasan y cuáles fallan.
+
 ## Mapeo CSV → esquema propio
 
 Todas las tablas están en el esquema `biblioteca`; la bitácora está en `carga.rechazo_carga`.
 
 ### Libros (`isbn, titulo, autor, categoria, anio_publicacion, ejemplares_disponibles`)
 
-| Columna del CSV | Destino | Transformación | Regla de validación (motivo en bitácora) |
-|---|---|---|---|
-| `isbn` | `libro.isbn` | `trim`; se quitan los guiones | no vacío (`isbn vacío`); 13 dígitos (`isbn no tiene 13 dígitos`); no existe en `libro` (`isbn ya existe en el catálogo`); no repetido en el archivo (`isbn repetido en el archivo`) |
-| `titulo` | `libro.titulo` | `trim` | no vacío (`título vacío`) |
-| `autor` | `libro.autor` | `trim` | no vacío (`autor vacío`) |
-| `categoria` | `categoria.nombre` → `libro.id_categoria` | alta con `ON CONFLICT (nombre) DO NOTHING` y búsqueda de la clave por nombre | no vacía (`categoría vacía`) |
-| `anio_publicacion` | `libro.anio_publicacion` | `::integer` | solo dígitos (`año no numérico`); entre 1450 y 2100 (`año fuera de rango`) |
-| `ejemplares_disponibles` | `ejemplar` (una fila por copia) | `generate_series(1, n)`; `codigo = isbn-n`; `estado = 'bueno'` (condición física; si la copia está prestada se calcula en la vista `ejemplar_con_disponibilidad`) | entero de hasta 4 dígitos (`ejemplares no numérico`); mayor o igual a 0 (`ejemplares negativo`) |
-| *(estructura)* | todo el archivo | n/a | exactamente 6 columnas (`tiene N columnas, se esperaban 6`) |
+| Columna del CSV          | Destino                                   | Transformación                                                                                                                                                    | Regla de validación (motivo en bitácora)                                                                                                                                            |
+| ------------------------ | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isbn`                   | `libro.isbn`                              | `trim`; se quitan los guiones                                                                                                                                     | no vacío (`isbn vacío`); 13 dígitos (`isbn no tiene 13 dígitos`); no existe en `libro` (`isbn ya existe en el catálogo`); no repetido en el archivo (`isbn repetido en el archivo`) |
+| `titulo`                 | `libro.titulo`                            | `trim`                                                                                                                                                            | no vacío (`título vacío`)                                                                                                                                                           |
+| `autor`                  | `libro.autor`                             | `trim`                                                                                                                                                            | no vacío (`autor vacío`)                                                                                                                                                            |
+| `categoria`              | `categoria.nombre` → `libro.id_categoria` | alta con `ON CONFLICT (nombre) DO NOTHING` y búsqueda de la clave por nombre                                                                                      | no vacía (`categoría vacía`)                                                                                                                                                        |
+| `anio_publicacion`       | `libro.anio_publicacion`                  | `::integer`                                                                                                                                                       | solo dígitos (`año no numérico`); entre 1450 y 2100 (`año fuera de rango`)                                                                                                          |
+| `ejemplares_disponibles` | `ejemplar` (una fila por copia)           | `generate_series(1, n)`; `codigo = isbn-n`; `estado = 'bueno'` (condición física; si la copia está prestada se calcula en la vista `ejemplar_con_disponibilidad`) | entero de hasta 4 dígitos (`ejemplares no numérico`); mayor o igual a 0 (`ejemplares negativo`)                                                                                     |
+| _(estructura)_           | todo el archivo                           | n/a                                                                                                                                                               | exactamente 6 columnas (`tiene N columnas, se esperaban 6`)                                                                                                                         |
 
 ### Lectores (`documento, nombres, apellidos, correo, telefono`): todos van a `cuenta`
 
-| Columna del CSV | Destino | Transformación | Regla de validación (motivo en bitácora) |
-|---|---|---|---|
-| `documento` | `cuenta.documento` y `cuenta.usuario` | `trim` | no vacío (`documento vacío`); 6 a 15 dígitos (`documento no numérico o de longitud inválida`); no existe en `cuenta` (`documento ya existe`); no repetido en el archivo |
-| `nombres` | `cuenta.nombres` | `trim` | no vacío (`nombres vacíos`) |
-| `apellidos` | `cuenta.apellidos` | `trim` | no vacío (`apellidos vacíos`) |
-| `correo` | `cuenta.correo` | `lower(trim(...))` | no vacío (`correo vacío`); formato válido (`correo inválido`); no registrado (`correo ya registrado`); no repetido en el archivo |
-| `telefono` | `cuenta.telefono` | `trim` | 7 a 10 dígitos (`teléfono inválido`); coincide con el `CHECK` del esquema |
-| *(no viene en el CSV)* | `cuenta.id_rol` | id del rol `lector` (creado en `02_roles.sql`) | si el rol no existe, la carga se detiene con un mensaje claro |
-| *(no viene en el CSV)* | `cuenta.contrasena` | `crypt(documento, gen_salt('bf'))` (bcrypt con sal) | nunca en texto plano |
-| *(estructura)* | todo el archivo | n/a | exactamente 5 columnas |
+| Columna del CSV        | Destino                               | Transformación                                      | Regla de validación (motivo en bitácora)                                                                                                                                |
+| ---------------------- | ------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `documento`            | `cuenta.documento` y `cuenta.usuario` | `trim`                                              | no vacío (`documento vacío`); 6 a 15 dígitos (`documento no numérico o de longitud inválida`); no existe en `cuenta` (`documento ya existe`); no repetido en el archivo |
+| `nombres`              | `cuenta.nombres`                      | `trim`                                              | no vacío (`nombres vacíos`)                                                                                                                                             |
+| `apellidos`            | `cuenta.apellidos`                    | `trim`                                              | no vacío (`apellidos vacíos`)                                                                                                                                           |
+| `correo`               | `cuenta.correo`                       | `lower(trim(...))`                                  | no vacío (`correo vacío`); formato válido (`correo inválido`); no registrado (`correo ya registrado`); no repetido en el archivo                                        |
+| `telefono`             | `cuenta.telefono`                     | `trim`                                              | 7 a 10 dígitos (`teléfono inválido`); coincide con el `CHECK` del esquema                                                                                               |
+| _(no viene en el CSV)_ | `cuenta.id_rol`                       | id del rol `lector` (creado en `02_roles.sql`)      | si el rol no existe, la carga se detiene con un mensaje claro                                                                                                           |
+| _(no viene en el CSV)_ | `cuenta.contrasena`                   | `crypt(documento, gen_salt('bf'))` (bcrypt con sal) | nunca en texto plano                                                                                                                                                    |
+| _(estructura)_         | todo el archivo                       | n/a                                                 | exactamente 5 columnas                                                                                                                                                  |
 
 ## Criterios por tipo de error
 
@@ -228,34 +283,34 @@ Principio: **normalizar sí, adivinar no.** Se corrige lo que se puede arreglar 
 
 ### Los 14 errores de los archivos del curso
 
-| # | Archivo, línea | Error | Decisión | Justificación |
-|---|---|---|---|---|
-| 1 | libros, 2 | ISBN `…001` ya existe en el catálogo | Rechazar | El título dice "edición duplicada": no se sabe si es otra edición o un error. |
-| 2 | libros, 3 | título vacío | Rechazar | Dato obligatorio que no se puede inventar. |
-| 3 | libros, 4 | año = `dos` | Rechazar | No hay conversión mecánica de una palabra a un año. |
-| 4 | libros, 5 | año = `MCMXLIX` | Rechazar | Convertir números romanos no es una corrección segura. |
-| 5 | libros, 6 | 7 columnas en vez de 6 | Rechazar | No se sabe cuál columna sobra. |
-| 6 | libros, 7 | autor vacío | Rechazar | Obligatorio. |
-| 7 | libros, 8 | ISBN vacío | Rechazar | Es la clave de negocio del libro. |
-| 8 | libros, 9 | ejemplares = `-3` | Rechazar | No existen copias negativas. |
-| 9 | lectores, 2 | documento `…001` ya existe | Rechazar | Identificador único (`UNIQUE` en `cuenta`). |
-| 10 | lectores, 3 | correo vacío | Rechazar | La notificación de mora necesita el correo; el esquema lo exige. |
-| 11 | lectores, 4 | correo sin `@` | Rechazar | No se puede adivinar el correo correcto. |
-| 12 | lectores, 5 | teléfono `tres-cero-cero` | Rechazar | Dato inválido; el esquema también lo exige (`CHECK`). |
-| 13 | lectores, 6 | documento vacío | Rechazar | Identificador obligatorio. |
-| 14 | lectores, 7 | nombres vacíos | Rechazar | Obligatorio. |
+| #   | Archivo, línea | Error                                | Decisión | Justificación                                                                 |
+| --- | -------------- | ------------------------------------ | -------- | ----------------------------------------------------------------------------- |
+| 1   | libros, 2      | ISBN `…001` ya existe en el catálogo | Rechazar | El título dice "edición duplicada": no se sabe si es otra edición o un error. |
+| 2   | libros, 3      | título vacío                         | Rechazar | Dato obligatorio que no se puede inventar.                                    |
+| 3   | libros, 4      | año = `dos`                          | Rechazar | No hay conversión mecánica de una palabra a un año.                           |
+| 4   | libros, 5      | año = `MCMXLIX`                      | Rechazar | Convertir números romanos no es una corrección segura.                        |
+| 5   | libros, 6      | 7 columnas en vez de 6               | Rechazar | No se sabe cuál columna sobra.                                                |
+| 6   | libros, 7      | autor vacío                          | Rechazar | Obligatorio.                                                                  |
+| 7   | libros, 8      | ISBN vacío                           | Rechazar | Es la clave de negocio del libro.                                             |
+| 8   | libros, 9      | ejemplares = `-3`                    | Rechazar | No existen copias negativas.                                                  |
+| 9   | lectores, 2    | documento `…001` ya existe           | Rechazar | Identificador único (`UNIQUE` en `cuenta`).                                   |
+| 10  | lectores, 3    | correo vacío                         | Rechazar | La notificación de mora necesita el correo; el esquema lo exige.              |
+| 11  | lectores, 4    | correo sin `@`                       | Rechazar | No se puede adivinar el correo correcto.                                      |
+| 12  | lectores, 5    | teléfono `tres-cero-cero`            | Rechazar | Dato inválido; el esquema también lo exige (`CHECK`).                         |
+| 13  | lectores, 6    | documento vacío                      | Rechazar | Identificador obligatorio.                                                    |
+| 14  | lectores, 7    | nombres vacíos                       | Rechazar | Obligatorio.                                                                  |
 
 ### Correcciones automáticas y reglas adicionales
 
-| Caso | Acción | Justificación |
-|---|---|---|
-| Espacios al inicio o al final | Corregir (`trim`) | No descartar datos válidos por formato. |
-| Correo con mayúsculas | Corregir (`lower`) | Normalizar para comparar duplicados y buscar. |
-| ISBN con guiones (`978-0000000103`) | Corregir (quitar guiones) | Es el mismo ISBN escrito de otra forma. |
-| Categoría que no existe todavía | Crearla y usar su clave | La categoría es un dato válido del catálogo. |
-| ISBN repetido dentro del mismo archivo | Conservar el primero, rechazar el resto | La copia va a la bitácora. |
-| Documento o correo repetido dentro del archivo | Conservar el primero, rechazar el resto | Un documento identifica a una sola persona. |
-| Correo ya usado por otra cuenta | Rechazar (`correo ya registrado`) | Cada lector debe tener su correo para las notificaciones. La carga lo rechaza con un motivo legible y además lo respalda el índice único `cuenta_correo_uq` (sobre `lower(correo)`) del esquema. |
+| Caso                                           | Acción                                  | Justificación                                                                                                                                                                                    |
+| ---------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Espacios al inicio o al final                  | Corregir (`trim`)                       | No descartar datos válidos por formato.                                                                                                                                                          |
+| Correo con mayúsculas                          | Corregir (`lower`)                      | Normalizar para comparar duplicados y buscar.                                                                                                                                                    |
+| ISBN con guiones (`978-0000000103`)            | Corregir (quitar guiones)               | Es el mismo ISBN escrito de otra forma.                                                                                                                                                          |
+| Categoría que no existe todavía                | Crearla y usar su clave                 | La categoría es un dato válido del catálogo.                                                                                                                                                     |
+| ISBN repetido dentro del mismo archivo         | Conservar el primero, rechazar el resto | La copia va a la bitácora.                                                                                                                                                                       |
+| Documento o correo repetido dentro del archivo | Conservar el primero, rechazar el resto | Un documento identifica a una sola persona.                                                                                                                                                      |
+| Correo ya usado por otra cuenta                | Rechazar (`correo ya registrado`)       | Cada lector debe tener su correo para las notificaciones. La carga lo rechaza con un motivo legible y además lo respalda el índice único `cuenta_correo_uq` (sobre `lower(correo)`) del esquema. |
 
 ## Preguntas del laboratorio y resultados
 
@@ -308,11 +363,11 @@ DETAIL:  Failing row contains (40, 7, 9780000000203, , Autor Tres, null, 2003, t
 
 `postgres/scripts/datos/libros_propio.csv`: 5 libros válidos que no están en la semilla (uno con el ISBN escrito con guion, que se corrige, y una categoría nueva, `Autoayuda`) y 3 errores que no aparecen en los archivos del curso.
 
-| Línea | Error | Motivo registrado |
-|---|---|---|
-| 7 | Mismo ISBN dos veces en el archivo | isbn repetido en el archivo |
-| 8 | Año 2101 | año fuera de rango |
-| 9 | ISBN de 12 dígitos | isbn no tiene 13 dígitos |
+| Línea | Error                              | Motivo registrado           |
+| ----- | ---------------------------------- | --------------------------- |
+| 7     | Mismo ISBN dos veces en el archivo | isbn repetido en el archivo |
+| 8     | Año 2101                           | año fuera de rango          |
+| 9     | ISBN de 12 dígitos                 | isbn no tiene 13 dígitos    |
 
 Resultado: 5 cargadas y 3 rechazadas.
 
@@ -331,12 +386,12 @@ Los reportes están en `postgres/scripts/reportes.sql`; cada consulta lleva enci
 
 ### Decisiones por reporte
 
-| Reporte | La unidad es… | Qué devuelve y decisiones |
-|---|---|---|
-| 1. Los 20 libros más prestados | el libro | Título y número de préstamos de todas las copias juntas. Empates en el puesto 20: `FETCH FIRST 20 ROWS WITH TIES` incluye a todos los empatados. Los libros sin préstamos salen con 0 solo si el top 20 no se completa con libros prestados. |
-| 2. El o los lectores que más han leído | el lector | Solo cuentan los préstamos con devolución. Empates: `= max(...)` devuelve a todos los empatados (`LIMIT 1` dejaría uno por fuera). |
-| 3. Lectores morosos | el lector, una vez | `EXISTS` evita repetir al lector que tiene varios préstamos en mora. |
-| 4. Préstamos en mora | el préstamo | Nombre, correo y teléfono del lector, libro, fecha límite y días de mora, de mayor a menor mora. Es la lista del botón "Enviar notificación". |
+| Reporte                                | La unidad es…      | Qué devuelve y decisiones                                                                                                                                                                                                                    |
+| -------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Los 20 libros más prestados         | el libro           | Título y número de préstamos de todas las copias juntas. Empates en el puesto 20: `FETCH FIRST 20 ROWS WITH TIES` incluye a todos los empatados. Los libros sin préstamos salen con 0 solo si el top 20 no se completa con libros prestados. |
+| 2. El o los lectores que más han leído | el lector          | Solo cuentan los préstamos con devolución. Empates: `= max(...)` devuelve a todos los empatados (`LIMIT 1` dejaría uno por fuera).                                                                                                           |
+| 3. Lectores morosos                    | el lector, una vez | `EXISTS` evita repetir al lector que tiene varios préstamos en mora.                                                                                                                                                                         |
+| 4. Préstamos en mora                   | el préstamo        | Nombre, correo y teléfono del lector, libro, fecha límite y días de mora, de mayor a menor mora. Es la lista del botón "Enviar notificación".                                                                                                |
 
 ### Cómo cambia respecto al demo del profesor
 
@@ -349,36 +404,45 @@ Los reportes están en `postgres/scripts/reportes.sql`; cada consulta lleva enci
 
 `postgres/scripts/datos-prueba.sql` inserta 29 préstamos (21 devueltos y 8 abiertos) sobre la semilla de 32 libros y 20 lectores. Un préstamo devuelto tiene su fila en `devolucion` y uno abierto no la tiene; si una copia está prestada se calcula en la vista `ejemplar_con_disponibilidad`, no se guarda. Las fechas son relativas a `CURRENT_DATE`, así que la mora da lo mismo el día de la sustentación. El resultado esperado de cada caso está escrito en el encabezado del script, antes de las consultas.
 
-| # | Caso | Reporte | Qué debe pasar |
-|---|---|---|---|
-| 1 | Libro que nadie ha prestado | 1 | No aparece: ya hay 22 libros con préstamos |
-| 2 | Empate en el último puesto del top | 1 | Salen los 18 libros empatados con 1 préstamo (22 filas en total) |
-| 3 | Dos lectores empatados en el primer lugar | 2 | Salen Mariana y Santiago, con 4 devueltos cada uno |
-| 4 | Lector con préstamos abiertos y ninguno devuelto | 2 | Juan David no sale, aunque tiene 5 préstamos |
-| 5 | Préstamo devuelto después de la fecha límite | 3 y 4 | No cuenta como mora |
-| 6 | Préstamo abierto que vence hoy | 3 y 4 | No está en mora (regla `<`) |
-| 7 | Lector con dos préstamos en mora | 3 y 4 | Una vez en el reporte 3 y dos veces en el 4 |
-| 8 | Lector sin ningún préstamo | Todos | No aparece en ningún reporte |
+| #   | Caso                                             | Reporte | Qué debe pasar                                                   |
+| --- | ------------------------------------------------ | ------- | ---------------------------------------------------------------- |
+| 1   | Libro que nadie ha prestado                      | 1       | No aparece: ya hay 22 libros con préstamos                       |
+| 2   | Empate en el último puesto del top               | 1       | Salen los 18 libros empatados con 1 préstamo (22 filas en total) |
+| 3   | Dos lectores empatados en el primer lugar        | 2       | Salen Mariana y Santiago, con 4 devueltos cada uno               |
+| 4   | Lector con préstamos abiertos y ninguno devuelto | 2       | Juan David no sale, aunque tiene 5 préstamos                     |
+| 5   | Préstamo devuelto después de la fecha límite     | 3 y 4   | No cuenta como mora                                              |
+| 6   | Préstamo abierto que vence hoy                   | 3 y 4   | No está en mora (regla `<`)                                      |
+| 7   | Lector con dos préstamos en mora                 | 3 y 4   | Una vez en el reporte 3 y dos veces en el 4                      |
+| 8   | Lector sin ningún préstamo                       | Todos   | No aparece en ningún reporte                                     |
 
 Resultado con los datos de prueba: el reporte 1 devuelve 22 filas, el 2 devuelve 2, el 3 devuelve 3 y el 4 devuelve 4. Los 8 casos coincidieron con lo esperado en la primera corrida. La tabla de verificación completa, con la salida de `psql`, está en [`entregas/S16/verificacion-parte-b.md`](entregas/S16/verificacion-parte-b.md).
 
 ## Checkpoint del Hito 2
 
-| Pieza | Dónde quedó | Sesión |
-|---|---|---|
-| Esquema que corre limpio desde `postgres/init/` con la base vacía | `postgres/init/01_esquema.sql` | S14 |
-| Carga de libros y lectores desde CSV, con el semilla y con un CSV propio | `postgres/scripts/carga-*.sql` y `postgres/scripts/datos/` | S14 |
-| Validación de filas mal formadas y duplicados, con bitácora | Los mismos scripts de carga y las tablas de criterios de este README | S14 |
-| Las consultas de los 4 reportes, documentadas | `postgres/scripts/reportes.sql` (y `datos-prueba.sql`) | S16 |
+| Pieza                                                                    | Dónde quedó                                                          | Sesión |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------ |
+| Esquema que corre limpio desde `postgres/init/` con la base vacía        | `postgres/init/01_esquema.sql`                                       | S14    |
+| Carga de libros y lectores desde CSV, con el semilla y con un CSV propio | `postgres/scripts/carga-*.sql` y `postgres/scripts/datos/`           | S14    |
+| Validación de filas mal formadas y duplicados, con bitácora              | Los mismos scripts de carga y las tablas de criterios de este README | S14    |
+| Las consultas de los 4 reportes, documentadas                            | `postgres/scripts/reportes.sql` (y `datos-prueba.sql`)               | S16    |
 
 ## Checkpoint del Hito 3
 
+| Pieza                                                                | Dónde quedó                                                                                                                                                                                          | Sesión   |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Análisis de formas normales con dependencias funcionales             | [`entregas/S20/hito3-normalizacion.md`](entregas/S20/hito3-normalizacion.md), secciones 2 y 3; análisis completo en [`entregas/S19/parte-b-normalizacion.md`](entregas/S19/parte-b-normalizacion.md) | S18, S19 |
+| Corrección de anomalías o desnormalización justificada               | El mismo documento, secciones 4 y 5 (con la medición de `EXPLAIN ANALYZE`); `postgres/scripts/normalizacion.sql`; salida en `docs/salidas/07-migracion-hito3.txt`                                    | S19, S20 |
+| Esquema actualizado y coherente con el análisis                      | `postgres/init/01_esquema.sql`, probado en una base vacía (sección 5 de la guía); documento, sección 6                                                                                               | S20      |
+| Reportes de S16 corridos sobre el esquema nuevo (22, 2, 3 y 4 filas) | `postgres/scripts/reportes.sql`; salidas `06-reportes-parte-b.txt` (base nueva) y `08-reportes-hito3.txt` (base migrada)                                                                             | S16, S20 |
+
+## Checkpoint del Hito 4
+
 | Pieza | Dónde quedó | Sesión |
 |---|---|---|
-| Análisis de formas normales con dependencias funcionales | [`entregas/S20/hito3-normalizacion.md`](entregas/S20/hito3-normalizacion.md), secciones 2 y 3; análisis completo en [`entregas/S19/parte-b-normalizacion.md`](entregas/S19/parte-b-normalizacion.md) | S18, S19 |
-| Corrección de anomalías o desnormalización justificada | El mismo documento, secciones 4 y 5 (con la medición de `EXPLAIN ANALYZE`); `postgres/scripts/normalizacion.sql`; salida en `docs/salidas/07-migracion-hito3.txt` | S19, S20 |
-| Esquema actualizado y coherente con el análisis | `postgres/init/01_esquema.sql`, probado en una base vacía (sección 5 de la guía); documento, sección 6 | S20 |
-| Reportes de S16 corridos sobre el esquema nuevo (22, 2, 3 y 4 filas) | `postgres/scripts/reportes.sql`; salidas `06-reportes-parte-b.txt` (base nueva) y `08-reportes-hito3.txt` (base migrada) | S16, S20 |
+| Procedimiento almacenado funcional | `postgres/scripts/programacion.sql` (`registrar_prestamo` y `registrar_devolucion`); casos en `postgres/scripts/pruebas-programacion.sql` | S22 |
+| Trigger con propósito real de negocio | `prestamo_validar_trg` (`BEFORE INSERT ON prestamo`), en `programacion.sql`; regla y justificación en [Lógica en la base de datos](#lógica-en-la-base-de-datos) y en Decisiones de diseño | S22 |
+| El init crea la base con la lógica incluida | `postgres/init/03_programacion.sql`, probado en una base vacía (sección 6 de la guía) | S22 |
+| Evidencia de funcionamiento | Salida `docs/salidas/09-pruebas-programacion-hito4.txt`; video o pantallazos: https://youtu.be/vxqt8317l5E | S22 |
 
 ## Decisiones de diseño
 
@@ -395,21 +459,34 @@ Resultado con los datos de prueba: el reporte 1 devuelve 22 filas, el 2 devuelve
 - **`devolucion.estado_ejemplar` es un dato histórico.** Dice cómo estaba la copia al devolverla; usa el mismo vocabulario que `ejemplar.estado`, pero no se mantiene sincronizado con él.
 - **Correo único.** `cuenta_correo_uq` es un índice único sobre `lower(correo)`: `Ana@x.co` y `ana@x.co` son el mismo correo, igual que en la carga.
 - **Índices en las llaves foráneas** `ejemplar(id_libro)`, `prestamo(id_ejemplar)` y `prestamo(id_usuario_lector)`. PostgreSQL no los crea solo; el DBMS los mantiene, por eso no son redundancia del modelo.
-- **Pendiente para el Hito 4.** La regla "un ejemplar no puede tener dos préstamos abiertos" aún no tiene respaldo en la base; se hará con un trigger.
+- **Regla de préstamo único por ejemplar (Hito 4).** Respaldada en la base con el trigger `prestamo_validar_trg` (`BEFORE INSERT ON prestamo`), que impide prestar copias con préstamo abierto o fuera de estado `bueno`.
+
+## Lógica en la base de datos
+
+Objetos definidos en `postgres/scripts/programacion.sql` (y replicados en `postgres/init/03_programacion.sql` para el arranque limpio):
+
+| Objeto                                        | Tipo                       | Tabla / evento               | Regla que implementa                                                                                                                                                              |
+| --------------------------------------------- | -------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ejemplar_disponible(p_id_ejemplar)`          | Función (`SQL`, `STABLE`)  | —                            | Verifica que el ejemplar exista, esté en estado `bueno`, su libro esté activo y no tenga un préstamo sin devolución.                                                              |
+| `lector_en_mora(p_id_lector)`                 | Función (`SQL`, `STABLE`)  | —                            | Verifica si el lector tiene al menos un préstamo abierto con `fecha_limite < CURRENT_DATE`.                                                                                       |
+| `validar_prestamo()` / `prestamo_validar_trg` | Trigger (`PL/pgSQL`)       | `prestamo` (`BEFORE INSERT`) | Impide que un ejemplar tenga dos préstamos abiertos simultáneos o se preste si su libro está inactivo o su estado físico no es `bueno`, y rechaza una `fecha_limite` anterior a la `fecha_prestamo`, incluso en `INSERT` directos.             |
+| `registrar_prestamo(...)`                     | Procedimiento (`PL/pgSQL`) | —                            | Valida cuenta activa del lector, ausencia de mora, permisos de `bibliotecario`/`administrador` y disponibilidad del ejemplar antes de insertar el préstamo (14 días por defecto). |
+| `registrar_devolucion(...)`                   | Procedimiento (`PL/pgSQL`) | —                            | Valida permisos del personal y que el préstamo siga abierto, registra la fila en `devolucion` y actualiza `ejemplar.estado` si la copia regresa `dañado` o `perdido`.             |
 
 ## Archivos de salida
 
 Los registros de consola de `psql` están en `docs/salidas/`:
 
-| Archivo | Contenido |
-|---|---|
-| `01-libros-limpio.txt` | Carga limpia inicial de libros |
-| `02-libros-con-errores.txt` | Detección de los 8 errores en libros |
-| `03-lectores-con-errores.txt` | Detección de los 6 errores en lectores |
-| `04-csv-propio.txt` | CSV propio: 5 cargadas y 3 rechazadas |
-| `05-prueba-ultima-linea-defensa.txt` | Evidencia del `ROLLBACK` al comentar una regla del `CASE` |
-| `06-reportes-parte-b.txt` | Los cuatro reportes con los datos de prueba, sobre una base creada con el init del Hito 3 (S16) |
-| `07-migracion-hito3.txt` | Evidencia, verificación y resultado de la migración `normalizacion.sql` (Hito 3) |
-| `08-reportes-hito3.txt` | Los cuatro reportes sobre la base ya migrada (22, 2, 3 y 4 filas) |
+| Archivo                              | Contenido                                                                                       |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `01-libros-limpio.txt`               | Carga limpia inicial de libros                                                                  |
+| `02-libros-con-errores.txt`          | Detección de los 8 errores en libros                                                            |
+| `03-lectores-con-errores.txt`        | Detección de los 6 errores en lectores                                                          |
+| `04-csv-propio.txt`                  | CSV propio: 5 cargadas y 3 rechazadas                                                           |
+| `05-prueba-ultima-linea-defensa.txt` | Evidencia del `ROLLBACK` al comentar una regla del `CASE`                                       |
+| `06-reportes-parte-b.txt`            | Los cuatro reportes con los datos de prueba, sobre una base creada con el init del Hito 3 (S16) |
+| `07-migracion-hito3.txt`             | Evidencia, verificación y resultado de la migración `normalizacion.sql` (Hito 3)                |
+| `08-reportes-hito3.txt`              | Los cuatro reportes sobre la base ya migrada (22, 2, 3 y 4 filas)                               |
+| `09-pruebas-programacion-hito4.txt`  | Pruebas de funciones, procedimientos y trigger (casos válidos y rechazados)                     |
 
 La tabla de verificación de la parte B de S16 está en `entregas/S16/verificacion-parte-b.md`.
