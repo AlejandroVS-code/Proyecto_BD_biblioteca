@@ -1,0 +1,97 @@
+SET
+UPDATE 2
+SET
+BEGIN
+INSERT 0 0
+DELETE 21
+DELETE 29
+CREATE TABLE
+INSERT 0 29
+INSERT 0 29
+DO
+INSERT 0 21
+ prestamos | devueltos | abiertos 
+-----------+-----------+----------
+        29 |        21 |        8
+(1 row)
+
+COMMIT
+
+=== 1. ESTADO INICIAL Y FUNCIONES DE APOYO ===
+     codigo      | estado | disponible 
+-----------------+--------+------------
+ 9780000000001-4 | bueno  | f
+ 9780000000023-1 | bueno  | t
+(2 rows)
+
+ documento  |  nombres   | en_mora 
+------------+------------+---------
+ 1000000001 | Mariana    | f
+ 1000000002 | Santiago   | f
+ 1000000004 | Juan David | t
+ 1000000006 | Sebastián  | f
+(4 rows)
+
+
+=== 2. PROCEDIMIENTO registrar_prestamo ===
+CALL
+ id_prestamo |  lector   |     codigo      | fecha_prestamo | fecha_limite | estado 
+-------------+-----------+-----------------+----------------+--------------+--------
+          88 | Sebastián | 9780000000023-1 | 2026-11-26     | 2026-12-10   | en_uso
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:42: ERROR:  El lector 4 tiene prestamos en mora y no puede solicitar nuevos prestamos
+CONTEXT:  PL/pgSQL function registrar_prestamo(integer,integer,integer,integer) line 27 at RAISE
+psql:/scripts/pruebas-programacion.sql:44: ERROR:  El ejemplar 68 no esta disponible para prestamo
+CONTEXT:  PL/pgSQL function registrar_prestamo(integer,integer,integer,integer) line 48 at RAISE
+
+=== 3. TRIGGER prestamo_validar_trg (INSERT DIRECTO) ===
+psql:/scripts/pruebas-programacion.sql:46: ERROR:  El usuario 2 no tiene permisos para registrar prestamos
+CONTEXT:  PL/pgSQL function registrar_prestamo(integer,integer,integer,integer) line 44 at RAISE
+BEGIN
+INSERT 0 1
+ROLLBACK
+psql:/scripts/pruebas-programacion.sql:60: ERROR:  El ejemplar 68 ya tiene un prestamo abierto
+CONTEXT:  PL/pgSQL function validar_prestamo() line 40 at RAISE
+psql:/scripts/pruebas-programacion.sql:63: ERROR:  La fecha limite (2026-11-25) no puede ser anterior a la fecha de prestamo (2026-11-26)
+CONTEXT:  PL/pgSQL function validar_prestamo() line 7 at RAISE
+
+=== 4. PROCEDIMIENTO registrar_devolucion Y CONDICION FISICA ===
+CALL
+     codigo      | estado | prestado | disponible 
+-----------------+--------+----------+------------
+ 9780000000023-1 | bueno  | f        | t
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:79: ERROR:  El prestamo 88 ya tiene una devolucion registrada
+CONTEXT:  PL/pgSQL function registrar_devolucion(integer,integer,character varying) line 37 at RAISE
+CALL
+CALL
+     codigo      | estado | prestado | disponible 
+-----------------+--------+----------+------------
+ 9780000000024-1 | dañado | f        | f
+(1 row)
+
+psql:/scripts/pruebas-programacion.sql:93: ERROR:  El ejemplar 69 no esta disponible para prestamo
+CONTEXT:  PL/pgSQL function registrar_prestamo(integer,integer,integer,integer) line 48 at RAISE
+
+=== 5. RESTAURACION DE DATOS BASE ===
+psql:/scripts/pruebas-programacion.sql:95: ERROR:  El ejemplar 69 no esta en buen estado fisico (estado: dañado)
+CONTEXT:  PL/pgSQL function validar_prestamo() line 26 at RAISE
+UPDATE 2
+SET
+BEGIN
+INSERT 0 0
+DELETE 23
+DELETE 31
+CREATE TABLE
+INSERT 0 29
+INSERT 0 29
+DO
+INSERT 0 21
+ prestamos | devueltos | abiertos 
+-----------+-----------+----------
+        29 |        21 |        8
+(1 row)
+
+COMMIT
