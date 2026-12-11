@@ -1,0 +1,167 @@
+/* ==========================================================================
+   styles.css — Estilos propios de la GUI de la biblioteca.
+   Se apoya en Bootstrap 5.3 (CDN) y solo ajusta paleta, disposición y detalles.
+   ========================================================================== */
+
+:root {
+  --bib-tinta: #14303a;
+  --bib-tinta-2: #1d4552;
+  --bib-primario: #1f6f78;
+  --bib-primario-osc: #175a62;
+  --bib-acento: #c8892b;
+  --bib-papel: #f5f2eb;
+  --bib-borde: #e3ddd0;
+
+  --bs-primary: #1f6f78;
+  --bs-primary-rgb: 31, 111, 120;
+  --bs-link-color: #1f6f78;
+  --bs-link-color-rgb: 31, 111, 120;
+  --bs-link-hover-color: #175a62;
+  --bs-body-bg: var(--bib-papel);
+  --bs-body-color: #22303a;
+  --bs-border-radius: .6rem;
+}
+
+body { background: var(--bib-papel); }
+h1, h2, .titulo-serif, .marca-texto {
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--bib-primario); --bs-btn-border-color: var(--bib-primario);
+  --bs-btn-hover-bg: var(--bib-primario-osc); --bs-btn-hover-border-color: var(--bib-primario-osc);
+  --bs-btn-active-bg: #14505a; --bs-btn-active-border-color: #14505a;
+  --bs-btn-disabled-bg: var(--bib-primario); --bs-btn-disabled-border-color: var(--bib-primario);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--bib-primario); --bs-btn-border-color: var(--bib-primario);
+  --bs-btn-hover-bg: var(--bib-primario); --bs-btn-hover-border-color: var(--bib-primario);
+  --bs-btn-active-bg: var(--bib-primario-osc); --bs-btn-active-border-color: var(--bib-primario-osc);
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--bib-primario);
+  box-shadow: 0 0 0 .2rem rgba(31, 111, 120, .2);
+}
+
+/* ---------- Tarjetas y tablas ---------- */
+.tarjeta {
+  background: #fff;
+  border: 1px solid var(--bib-borde);
+  border-radius: .8rem;
+  box-shadow: 0 1px 2px rgba(20, 48, 58, .05);
+}
+.tabla-bib thead th {
+  background: #faf8f3;
+  font-size: .72rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #6b7780;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--bib-borde);
+}
+.tabla-bib td { vertical-align: middle; }
+.tabla-bib .fila-mora > * { background-color: #fdecec !important; }
+.tabla-bib .fila-mora td:first-child { box-shadow: inset 4px 0 0 #dc3545; }
+.tabla-bib .fila-inactiva { color: #8a949b; }
+.celda-secundaria { display: block; font-size: .78rem; color: #7a858c; }
+
+/* ---------- Insignias de perfil ---------- */
+.insignia-perfil {
+  font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  padding: .3rem .6rem; border-radius: 2rem; color: #fff;
+}
+.perfil-administrador { background: #3b2f63; }
+.perfil-bibliotecario { background: var(--bib-primario); }
+.perfil-auditor { background: var(--bib-acento); }
+.perfil-lector { background: #3b6fb6; }
+
+/* ---------- Disposición del panel ---------- */
+.app { display: flex; min-height: 100vh; }
+.contenido { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.barra-lateral {
+  --bs-offcanvas-bg: var(--bib-tinta);
+  --bs-offcanvas-color: #dbe7ea;
+  --bs-offcanvas-width: 260px;
+  color: #dbe7ea;
+}
+@media (min-width: 992px) {
+  .columna-lateral {
+    flex: none; width: 250px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    background: var(--bib-tinta);
+  }
+}
+.marca { display: flex; align-items: center; gap: .6rem; padding: 1.2rem 1.2rem 1rem; color: #fff; }
+.marca i { font-size: 1.6rem; color: var(--bib-acento); }
+.marca-texto { font-size: 1.2rem; line-height: 1.1; }
+.marca-texto small { display: block; font-family: system-ui, sans-serif; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: #8fb0b8; }
+
+.menu-lateral .nav-link {
+  display: flex; align-items: center; gap: .7rem;
+  color: #c3d6db; padding: .65rem 1.2rem; border-left: 3px solid transparent;
+}
+.menu-lateral .nav-link:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.menu-lateral .nav-link.active { background: rgba(255, 255, 255, .1); color: #fff; border-left-color: var(--bib-acento); }
+.pie-lateral { padding: 1rem 1.2rem; font-size: .8rem; }
+.pie-lateral a { color: #8fb0b8; }
+
+.cabecera {
+  display: flex; align-items: center; gap: .75rem;
+  padding: .7rem 1rem; background: #fff; border-bottom: 1px solid var(--bib-borde);
+  position: sticky; top: 0; z-index: 1020;
+}
+.usuario-cabecera { line-height: 1.15; text-align: right; }
+.usuario-cabecera small { color: #7a858c; }
+
+.vista-entrada { animation: entrar .25s ease-out; }
+@keyframes entrar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.encabezado-vista { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem; margin-bottom: 1.2rem; }
+.encabezado-vista h1 { font-size: 1.6rem; margin: 0; color: var(--bib-tinta); }
+.encabezado-vista p { margin: .15rem 0 0; color: #6b7780; }
+
+/* ---------- Mosaicos de resumen ---------- */
+.mosaico { padding: .9rem 1.1rem; }
+.mosaico .cifra { font-family: Georgia, serif; font-size: 1.8rem; line-height: 1; color: var(--bib-tinta); }
+.mosaico .rotulo { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: #6b7780; }
+.mosaico.alerta .cifra { color: #dc3545; }
+
+/* ---------- Avisos emergentes (toasts) ---------- */
+.toast-bib { border: 1px solid var(--bib-borde); border-left-width: 5px; background: #fff; box-shadow: 0 .5rem 1.2rem rgba(20, 48, 58, .18); }
+.toast-bib.toast-success { border-left-color: #198754; }
+.toast-bib.toast-danger { border-left-color: #dc3545; }
+.toast-bib.toast-warning { border-left-color: #e0a100; }
+.toast-bib.toast-info { border-left-color: #0d6efd; }
+.toast-bib .bi { font-size: 1.2rem; }
+.toast-success .bi { color: #198754; } .toast-danger .bi { color: #dc3545; }
+.toast-warning .bi { color: #e0a100; } .toast-info .bi { color: #0d6efd; }
+
+/* ---------- Pantalla de inicio de sesión ---------- */
+.login { min-height: 100vh; display: grid; grid-template-columns: 1fr; }
+@media (min-width: 992px) { .login { grid-template-columns: 5fr 4fr; } }
+.login-lado {
+  background:
+    linear-gradient(160deg, rgba(20, 48, 58, .96), rgba(29, 69, 82, .92)),
+    repeating-linear-gradient(90deg, #14303a 0 22px, #1d4552 22px 40px, #17394a 40px 58px);
+  color: #e8f1f3; padding: 2.5rem; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem;
+}
+.login-lado h1 { font-size: clamp(2rem, 4vw, 3rem); color: #fff; line-height: 1.1; }
+.login-lado .lema { color: #a9c6cd; max-width: 32rem; }
+.login-lado .estante { display: flex; align-items: flex-end; gap: 6px; height: 90px; }
+.login-lado .estante span { width: 18px; border-radius: 3px 3px 0 0; background: var(--bib-acento); opacity: .85; }
+.login-lado .estante span:nth-child(3n) { background: #5fa8b2; }
+.login-lado .estante span:nth-child(4n) { background: #e8e1cf; opacity: .7; }
+.login-form { display: flex; align-items: center; justify-content: center; padding: 2rem 1.25rem; }
+.login-form .tarjeta { width: 100%; max-width: 26rem; padding: 2rem; }
+.acceso-rapido .btn { font-size: .8rem; }
+
+/* ---------- Impresión (reportes) ---------- */
+.solo-imprimir { display: none; }
+@media print {
+  .no-imprimir, .columna-lateral, .cabecera, .toast-container { display: none !important; }
+  .solo-imprimir { display: block !important; margin-bottom: 1rem; }
+  body { background: #fff; }
+  .tarjeta { border: 0; box-shadow: none; }
+  .contenido main { padding: 0 !important; }
+}
