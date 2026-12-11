@@ -1,0 +1,768 @@
+### ============================================================================
+### Colección de pruebas de la API de la biblioteca (Hito 5)
+### En VS Code con la extensión REST Client: "Send Request" sobre cada bloque.
+###
+### - EJECUTAR EN ORDEN, de arriba abajo: varias peticiones usan datos que
+###   devolvieron las anteriores (token, ISBN del libro nuevo, id del préstamo...).
+### - Cada petición dice qué debe responder: "→ 201" significa estado HTTP 201.
+### - Requiere la base cargada con 01..06, carga-libros, carga-lectores y
+###   datos-prueba.sql (los casos de mora usan a Camila y a Juan David).
+### - Se puede repetir: los libros, lectores y cuentas nuevos usan valores al azar.
+###   Las cuentas de bibliotecario creadas no se pueden borrar (solo desactivar).
+### ============================================================================
+
+@host = http://localhost:3000
+
+### ---------------------------------------------------------------------------
+### 1. SESIÓN
+### ---------------------------------------------------------------------------
+
+# @name loginMarta
+# → 200 (bibliotecario)
+POST {{host}}/login
+Content-Type: application/json
+
+{ "usuario": "marta", "contrasena": "biblioteca2026" }
+
+###
+
+# @name loginJorge
+# → 200 (administrador)
+POST {{host}}/login
+Content-Type: application/json
+
+{ "usuario": "jorge", "contrasena": "biblioteca2026" }
+
+###
+
+# @name loginLucia
+# → 200 (auditor)
+POST {{host}}/login
+Content-Type: application/json
+
+{ "usuario": "lucia", "contrasena": "biblioteca2026" }
+
+###
+
+# @name loginMariana
+# Los lectores entran con su documento como usuario y contraseña inicial.
+# → 200 (lector)
+POST {{host}}/login
+Content-Type: application/json
+
+{ "usuario": "1000000001", "contrasena": "1000000001" }
+
+###
+
+# Contraseña incorrecta: el mismo mensaje que con un usuario inexistente.
+# → 401
+POST {{host}}/login
+Content-Type: application/json
+
+{ "usuario": "marta", "contrasena": "incorrecta" }
+
+###
+
+# Falta la contraseña
+# → 400
+POST {{host}}/login
+Content-Type: application/json
+
+{ "usuario": "marta" }
+
+###
+
+# Sin token
+# → 401
+GET {{host}}/libros
+
+### ---------------------------------------------------------------------------
+### 2. LECTOR (Mariana)
+### ---------------------------------------------------------------------------
+
+# Catálogo completo
+# → 200
+GET {{host}}/libros
+Authorization: Bearer {{loginMariana.response.body.$.token}}
+
+###
+
+# Búsqueda por título, autor o categoría
+# → 200
+GET {{host}}/libros?q=borges
+Authorization: Bearer {{loginMariana.response.body.$.token}}
+
+###
+
+# Un libro
+# → 200
+GET {{host}}/libros/9780000000001
+Authorization: Bearer {{loginMariana.response.body.$.token}}
+
+###
+
+# Libro que no existe
+# → 404
+GET {{host}}/libros/9999999999999
+Authorization: Bearer {{loginMariana.response.body.$.token}}
+
+###
+
+# Su propio historial (la API usa el id de la sesión; el lector no puede pedir el de otro)
+# → 200
+GET {{host}}/mis-prestamos
+Authorization: Bearer {{loginMariana.response.body.$.token}}
+
+###
+
+# Un lector no puede registrar libros
+# → 403
+POST {{host}}/libros
+Authorization: Bearer {{loginMariana.response.body.$.token}}
+Content-Type: application/json
+
+{ "isbn": "9780000000999", "titulo": "X", "autor": "Y", "categoria": "Z", "anio_publicacion": 2000 }
+
+###
+
+# Un lector no puede ver la lista de lectores
+# → 403
+GET {{host}}/lectores
+Authorization: Bearer {{loginMariana.response.body.$.token}}
+
+###
+
+# Un lector no puede ver los préstamos de todos
+# → 403
+GET {{host}}/prestamos
+Authorization: Bearer {{loginMariana.response.body.$.token}}
+
+### ---------------------------------------------------------------------------
+### 3. BIBLIOTECARIO (Marta): libros y copias
+### ---------------------------------------------------------------------------
+
+# @name libroNuevo
+# ISBN al azar para poder repetir la colección. Crea el libro y 2 copias.
+# → 201
+POST {{host}}/libros
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "isbn": "978{{$randomInt 1000000000 1999999999}}",
+  "titulo": "Libro de prueba",
+  "autor": "Autora de Prueba",
+  "categoria": "Pruebas",
+  "anio_publicacion": 2001,
+  "ejemplares": 2
+}
+
+###
+
+# Mismo ISBN otra vez: clave repetida
+# → 409
+POST {{host}}/libros
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "isbn": "{{libroNuevo.response.body.$.isbn}}",
+  "titulo": "Repetido",
+  "autor": "X",
+  "categoria": "Pruebas",
+  "anio_publicacion": 2001
+}
+
+###
+
+# ISBN que no tiene 13 dígitos: lo rechaza la restricción de la tabla
+# → 400
+POST {{host}}/libros
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{ "isbn": "123", "titulo": "X", "autor": "Y", "categoria": "Z", "anio_publicacion": 2000 }
+
+###
+
+# Falta el título
+# → 400
+POST {{host}}/libros
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{ "isbn": "9780000000998", "autor": "Y", "categoria": "Z", "anio_publicacion": 2000 }
+
+###
+
+# Modificar el libro (PUT reemplaza todos los campos)
+# → 200
+PUT {{host}}/libros/{{libroNuevo.response.body.$.isbn}}
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Libro de prueba (segunda edición)",
+  "autor": "Autora de Prueba",
+  "categoria": "Pruebas",
+  "anio_publicacion": 2002,
+  "editorial": "Editorial de Prueba"
+}
+
+###
+
+# Modificar un libro que no existe
+# → 404
+PUT {{host}}/libros/9999999999999
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{ "titulo": "X", "autor": "Y", "categoria": "Z", "anio_publicacion": 2000 }
+
+###
+
+# @name copias
+# Las copias del libro (de aquí sale el id_ejemplar que pide el préstamo)
+# → 200
+GET {{host}}/libros/{{libroNuevo.response.body.$.isbn}}/ejemplares
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+###
+
+# Agregar 2 copias más (la numeración sigue: ...-3 y ...-4)
+# → 201
+POST {{host}}/libros/{{libroNuevo.response.body.$.isbn}}/ejemplares
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{ "cantidad": 2 }
+
+###
+
+# Marcar la segunda copia como dañada
+# → 200
+PATCH {{host}}/ejemplares/{{copias.response.body.$[1].id_ejemplar}}
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{ "estado": "dañado" }
+
+###
+
+# Estado que no existe: lo rechaza la restricción de la tabla
+# → 400
+PATCH {{host}}/ejemplares/{{copias.response.body.$[1].id_ejemplar}}
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{ "estado": "roto" }
+
+###
+
+# @name copiasTodas
+# Las 4 copias otra vez (la tercera está libre y en buen estado)
+# → 200
+GET {{host}}/libros/{{libroNuevo.response.body.$.isbn}}/ejemplares
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+### ---------------------------------------------------------------------------
+### 4. BIBLIOTECARIO (Marta): lectores
+### ---------------------------------------------------------------------------
+
+# Buscar lectores
+# → 200
+GET {{host}}/lectores?q=gomez
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+###
+
+# @name lectorNuevo
+# Documento y correo al azar. La contraseña inicial es el documento.
+# → 201
+POST {{host}}/lectores
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "documento": "9{{$randomInt 10000000 99999999}}",
+  "nombres": "Lectora",
+  "apellidos": "De Prueba",
+  "correo": "prueba{{$timestamp}}@correo-ejemplo.edu.co",
+  "telefono": "3001234567"
+}
+
+###
+
+# Mismo documento otra vez
+# → 409
+POST {{host}}/lectores
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "documento": "{{lectorNuevo.response.body.$.documento}}",
+  "nombres": "Otra",
+  "apellidos": "Persona",
+  "correo": "otra{{$timestamp}}@correo-ejemplo.edu.co",
+  "telefono": "3001234567"
+}
+
+###
+
+# Correo con formato inválido: lo rechaza el procedimiento crear_lector (regla de negocio)
+# → 422
+POST {{host}}/lectores
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "documento": "9{{$randomInt 10000000 99999999}}",
+  "nombres": "Lectora",
+  "apellidos": "Mala",
+  "correo": "esto-no-es-un-correo",
+  "telefono": "3001234567"
+}
+
+###
+
+# Faltan datos
+# → 400
+POST {{host}}/lectores
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{ "documento": "9{{$randomInt 10000000 99999999}}", "nombres": "Solo" }
+
+###
+
+# Consultar el lector creado
+# → 200
+GET {{host}}/lectores/{{lectorNuevo.response.body.$.documento}}
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+###
+
+# Modificar sus datos
+# → 200
+PUT {{host}}/lectores/{{lectorNuevo.response.body.$.documento}}
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "nombres": "Lectora",
+  "apellidos": "Modificada",
+  "correo": "{{lectorNuevo.response.body.$.correo}}",
+  "telefono": "3109876543"
+}
+
+###
+
+# Lector que no existe
+# → 404
+GET {{host}}/lectores/0000000
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+### ---------------------------------------------------------------------------
+### 5. BIBLIOTECARIO (Marta): préstamos y devoluciones
+### ---------------------------------------------------------------------------
+
+# Todos los préstamos
+# → 200
+GET {{host}}/prestamos
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+###
+
+# Solo los abiertos
+# → 200
+GET {{host}}/prestamos?abiertos=true
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+###
+
+# Los préstamos de un lector (Juan David)
+# → 200
+GET {{host}}/prestamos?documento=1000000004
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+###
+
+# @name prestamo
+# Préstamo de la primera copia del libro nuevo a Mariana (plazo de 14 días)
+# → 201
+POST {{host}}/prestamos
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "documento": "1000000001",
+  "id_ejemplar": {{copias.response.body.$[0].id_ejemplar}}
+}
+
+###
+
+# La misma copia ya está prestada: regla de negocio de la base
+# → 422
+POST {{host}}/prestamos
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "documento": "1000000002",
+  "id_ejemplar": {{copias.response.body.$[0].id_ejemplar}}
+}
+
+###
+
+# La segunda copia está dañada
+# → 422
+POST {{host}}/prestamos
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "documento": "1000000002",
+  "id_ejemplar": {{copias.response.body.$[1].id_ejemplar}}
+}
+
+###
+
+# Camila tiene un préstamo en mora (datos-prueba.sql): no puede pedir otro
+# → 422
+POST {{host}}/prestamos
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "documento": "1000000005",
+  "id_ejemplar": {{copiasTodas.response.body.$[2].id_ejemplar}}
+}
+
+###
+
+# Juan David también está en mora
+# → 422
+POST {{host}}/prestamos
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "documento": "1000000004",
+  "id_ejemplar": {{copiasTodas.response.body.$[2].id_ejemplar}}
+}
+
+###
+
+# Lector que no existe
+# → 404
+POST {{host}}/prestamos
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "documento": "5550000",
+  "id_ejemplar": {{copiasTodas.response.body.$[2].id_ejemplar}}
+}
+
+###
+
+# Ejemplar que no existe
+# → 404
+POST {{host}}/prestamos
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{ "documento": "1000000002", "id_ejemplar": 99999999 }
+
+###
+
+# id_ejemplar que no es un número
+# → 400
+POST {{host}}/prestamos
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{ "documento": "1000000002", "id_ejemplar": "abc" }
+
+###
+
+# Mariana ve su préstamo abierto
+# → 200
+GET {{host}}/mis-prestamos
+Authorization: Bearer {{loginMariana.response.body.$.token}}
+
+###
+
+# Devolución en buen estado
+# → 200
+POST {{host}}/prestamos/{{prestamo.response.body.$.id_prestamo}}/devolucion
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{ "estado_ejemplar": "bueno" }
+
+###
+
+# Devolver dos veces el mismo préstamo
+# → 422
+POST {{host}}/prestamos/{{prestamo.response.body.$.id_prestamo}}/devolucion
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+###
+
+# Préstamo que no existe
+# → 404
+POST {{host}}/prestamos/99999999/devolucion
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+###
+
+# Baja del libro de prueba: lo marca inactivo, no lo borra
+# → 204
+DELETE {{host}}/libros/{{libroNuevo.response.body.$.isbn}}
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+###
+
+# Ya no está en el catálogo
+# → 404
+GET {{host}}/libros/{{libroNuevo.response.body.$.isbn}}
+Authorization: Bearer {{loginMariana.response.body.$.token}}
+
+###
+
+# Baja de la lectora de prueba: queda inactiva y no puede volver a entrar
+# → 204
+DELETE {{host}}/lectores/{{lectorNuevo.response.body.$.documento}}
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+###
+
+# La bibliotecaria no puede ver los reportes
+# → 403
+GET {{host}}/reportes/morosos
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+### ---------------------------------------------------------------------------
+### 6. AUDITOR (Lucía): reportes
+### ---------------------------------------------------------------------------
+
+# → 200
+GET {{host}}/reportes
+Authorization: Bearer {{loginLucia.response.body.$.token}}
+
+###
+
+# → 200
+GET {{host}}/reportes/top-libros
+Authorization: Bearer {{loginLucia.response.body.$.token}}
+
+###
+
+# → 200
+GET {{host}}/reportes/lectores-que-mas-leen
+Authorization: Bearer {{loginLucia.response.body.$.token}}
+
+###
+
+# → 200
+GET {{host}}/reportes/morosos
+Authorization: Bearer {{loginLucia.response.body.$.token}}
+
+###
+
+# → 200
+GET {{host}}/reportes/avisos-mora
+Authorization: Bearer {{loginLucia.response.body.$.token}}
+
+###
+
+# Reporte que no existe
+# → 404
+GET {{host}}/reportes/inventado
+Authorization: Bearer {{loginLucia.response.body.$.token}}
+
+###
+
+# El auditor no puede ver el catálogo
+# → 403
+GET {{host}}/libros
+Authorization: Bearer {{loginLucia.response.body.$.token}}
+
+### ---------------------------------------------------------------------------
+### 7. ADMINISTRADOR (Jorge): cuentas de bibliotecario
+### ---------------------------------------------------------------------------
+
+# Solo aparecen las cuentas de bibliotecario (ni lectores, ni auditores)
+# → 200
+GET {{host}}/cuentas
+Authorization: Bearer {{loginJorge.response.body.$.token}}
+
+###
+
+# @name cuentaNueva
+# Usuario, documento y correo al azar
+# → 201
+POST {{host}}/cuentas
+Authorization: Bearer {{loginJorge.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "usuario": "bib{{$timestamp}}",
+  "documento": "8{{$randomInt 10000000 99999999}}",
+  "contrasena": "clave-segura-1",
+  "nombres": "Pedro",
+  "apellidos": "Bibliotecario",
+  "correo": "bib{{$timestamp}}@correo-ejemplo.edu.co",
+  "telefono": "3000000099"
+}
+
+###
+
+# Contraseña de menos de 8 caracteres
+# → 400
+POST {{host}}/cuentas
+Authorization: Bearer {{loginJorge.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "usuario": "corta{{$timestamp}}",
+  "documento": "8{{$randomInt 10000000 99999999}}",
+  "contrasena": "corta",
+  "nombres": "Pedro",
+  "apellidos": "Bibliotecario",
+  "correo": "corta{{$timestamp}}@correo-ejemplo.edu.co",
+  "telefono": "3000000099"
+}
+
+###
+
+# Usuario repetido
+# → 409
+POST {{host}}/cuentas
+Authorization: Bearer {{loginJorge.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "usuario": "{{cuentaNueva.response.body.$.usuario}}",
+  "documento": "8{{$randomInt 10000000 99999999}}",
+  "contrasena": "clave-segura-1",
+  "nombres": "Pedro",
+  "apellidos": "Bibliotecario",
+  "correo": "repetida{{$timestamp}}@correo-ejemplo.edu.co",
+  "telefono": "3000000099"
+}
+
+###
+
+# La cuenta nueva ya puede iniciar sesión
+# → 200
+POST {{host}}/login
+Content-Type: application/json
+
+{ "usuario": "{{cuentaNueva.response.body.$.usuario}}", "contrasena": "clave-segura-1" }
+
+###
+
+# Consultar la cuenta
+# → 200
+GET {{host}}/cuentas/{{cuentaNueva.response.body.$.id_usuario}}
+Authorization: Bearer {{loginJorge.response.body.$.token}}
+
+###
+
+# Modificar sus datos
+# → 200
+PUT {{host}}/cuentas/{{cuentaNueva.response.body.$.id_usuario}}
+Authorization: Bearer {{loginJorge.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "nombres": "Pedro Pablo",
+  "apellidos": "Bibliotecario",
+  "correo": "{{cuentaNueva.response.body.$.correo}}",
+  "telefono": "3000000088"
+}
+
+###
+
+# Desactivar la cuenta
+# → 200
+PATCH {{host}}/cuentas/{{cuentaNueva.response.body.$.id_usuario}}
+Authorization: Bearer {{loginJorge.response.body.$.token}}
+Content-Type: application/json
+
+{ "activa": false }
+
+###
+
+# Desactivada: ya no puede iniciar sesión
+# → 401
+POST {{host}}/login
+Content-Type: application/json
+
+{ "usuario": "{{cuentaNueva.response.body.$.usuario}}", "contrasena": "clave-segura-1" }
+
+###
+
+# Reactivarla
+# → 200
+PATCH {{host}}/cuentas/{{cuentaNueva.response.body.$.id_usuario}}
+Authorization: Bearer {{loginJorge.response.body.$.token}}
+Content-Type: application/json
+
+{ "activa": true }
+
+###
+
+# "activa" debe ser true o false
+# → 400
+PATCH {{host}}/cuentas/{{cuentaNueva.response.body.$.id_usuario}}
+Authorization: Bearer {{loginJorge.response.body.$.token}}
+Content-Type: application/json
+
+{ "activa": "no" }
+
+###
+
+# El administrador no maneja libros ni préstamos
+# → 403
+GET {{host}}/libros
+Authorization: Bearer {{loginJorge.response.body.$.token}}
+
+###
+
+# La bibliotecaria no maneja cuentas
+# → 403
+GET {{host}}/cuentas
+Authorization: Bearer {{loginMarta.response.body.$.token}}
+
+### ---------------------------------------------------------------------------
+### 8. CIERRE DE SESIÓN
+### ---------------------------------------------------------------------------
+
+# @name loginTemporal
+# → 200
+POST {{host}}/login
+Content-Type: application/json
+
+{ "usuario": "marta", "contrasena": "biblioteca2026" }
+
+###
+
+# → 204
+POST {{host}}/logout
+Authorization: Bearer {{loginTemporal.response.body.$.token}}
+
+###
+
+# El token cerrado ya no sirve
+# → 401
+GET {{host}}/libros
+Authorization: Bearer {{loginTemporal.response.body.$.token}}
