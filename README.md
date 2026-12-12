@@ -1,7 +1,7 @@
-# S14, S16, S19, S20 y S22 / Hitos 2, 3 y 4: Esquema, carga desde CSV, reportes, normalización y lógica en la base de datos
+# S14, S16, S19, S20, S22, S25 y S26 / Hitos 2, 3, 4 y 5: Esquema, carga desde CSV, reportes, normalización, lógica en la base de datos, roles y API REST
 
 **Asignatura:** Bases de Datos (750006C), Universidad del Valle
-**Sesiones 14, 16, 19, 20 y 22** · Grupo 2
+**Sesiones 14, 16, 19, 20, 22, 25 y 26** · Grupo 2
 
 ## Integrantes del equipo
 
@@ -14,7 +14,7 @@
 
 ## Qué contiene este repositorio
 
-El esquema de la biblioteca como script de arranque del entorno Docker y la carga de los CSV semilla (libros y lectores), incluidos los archivos con errores intencionales. La carga sigue el patrón **tabla de paso → validación → tabla final → bitácora de rechazos**, todo dentro de una transacción. Para S16 incluye además los datos de prueba y los cuatro reportes de préstamos (más prestados, lectores que más leen, morosos y préstamos en mora), con su tabla de verificación. Para S19 y S20 (Hito 3) incluye el análisis de normalización del esquema, el esquema ya normalizado, la migración `normalizacion.sql` que lleva una base del Hito 2 a ese esquema y el documento de normalización. Para S22 (Hito 4) incluye la lógica de negocio dentro de la base: dos funciones de apoyo, el trigger `prestamo_validar_trg` y los procedimientos `registrar_prestamo` y `registrar_devolucion` (`programacion.sql`), con sus pruebas (`pruebas-programacion.sql`) y la salida de esas pruebas.
+El esquema de la biblioteca como script de arranque del entorno Docker y la carga de los CSV semilla (libros y lectores), incluidos los archivos con errores intencionales. La carga sigue el patrón **tabla de paso → validación → tabla final → bitácora de rechazos**, todo dentro de una transacción. Para S16 incluye además los datos de prueba y los cuatro reportes de préstamos (más prestados, lectores que más leen, morosos y préstamos en mora), con su tabla de verificación. Para S19 y S20 (Hito 3) incluye el análisis de normalización del esquema, el esquema ya normalizado, la migración `normalizacion.sql` que lleva una base del Hito 2 a ese esquema y el documento de normalización. Para S22 (Hito 4) incluye la lógica de negocio dentro de la base: dos funciones de apoyo, el trigger `prestamo_validar_trg` y los procedimientos `registrar_prestamo` y `registrar_devolucion` (`programacion.sql`), con sus pruebas (`pruebas-programacion.sql`) y la salida de esas pruebas. Para S25 y S26 (Hito 5) incluye la seguridad y la API: las vistas, funciones y procedimientos que la API puede llamar (`vistas-funciones-api.sql`), un rol de PostgreSQL por perfil con privilegios mínimos (`roles.sql`) con su batería de 93 pruebas (`pruebas-permisos.sql`), las cuentas de prueba con contraseña bcrypt (`cuentas-prueba.sql`) y la API REST en Node.js (Express) con documentación OpenAPI y su colección de pruebas (`pruebas.http`).
 
 ## Estructura
 
@@ -26,7 +26,10 @@ El esquema de la biblioteca como script de arranque del entorno Docker y la carg
 │   ├── init/
 │   │   ├── 01_esquema.sql              # esquema normalizado, Hito 3 (corre solo con la base vacía)
 │   │   ├── 02_roles.sql                # los 4 perfiles: lector, bibliotecario, administrador, auditor
-│   │   └── 03_programacion.sql         # Hito 4: funciones, procedimientos y trigger (copia de programacion.sql)
+│   │   ├── 03_programacion.sql         # Hito 4: funciones, procedimientos y trigger (copia de programacion.sql)
+│   │   ├── 04_vistas-api.sql           # Hito 5: vistas, funciones y procedimientos de la API (copia de vistas-funciones-api.sql)
+│   │   ├── 05_roles.sql                # Hito 5: roles de PostgreSQL por perfil y sus permisos (copia de roles.sql)
+│   │   └── 06_cuentas-prueba.sql       # Hito 5: cuentas jorge, marta y lucia con bcrypt (copia de cuentas-prueba.sql)
 │   └── scripts/
 │       ├── carga-libros.sql
 │       ├── carga-lectores.sql
@@ -36,7 +39,25 @@ El esquema de la biblioteca como script de arranque del entorno Docker y la carg
 │       ├── normalizacion.sql           # migración del Hito 3: de la base del Hito 2 a la normalizada (S20)
 │       ├── programacion.sql            # Hito 4: funciones, procedimientos y trigger (se puede repetir) (S22)
 │       ├── pruebas-programacion.sql    # Hito 4: casos que deben pasar y casos que deben fallar (S22)
+│       ├── vistas-funciones-api.sql    # Hito 5: vistas, funciones y procedimientos que llama la API (S25)
+│       ├── roles.sql                   # Hito 5: los 5 roles de PostgreSQL y la matriz de permisos; se puede repetir (S25)
+│       ├── cuentas-prueba.sql          # Hito 5: cuentas de prueba del personal (S25)
+│       ├── pruebas-permisos.sql        # Hito 5: batería de 93 pruebas de permisos, termina en ROLLBACK (S25)
 │       └── datos/                      # CSV semilla, CSV propio y CSV de la prueba
+├── node/
+│   └── proyecto/                       # Hito 5: la API REST (S26); el servicio node de Docker monta esta carpeta
+│       ├── package.json                # dependencias con versión exacta; "dev" usa nodemon
+│       ├── README.md                   # detalle de la API: endpoints, errores, decisiones y límites
+│       ├── pruebas.http                # colección de pruebas por perfil (REST Client de VS Code)
+│       ├── public/index.html           # aquí va la GUI del Hito 6 (mismo origen que la API: sin CORS)
+│       └── src/
+│           ├── app.js                  # arma Express: JSON, documentación, rutas, 404, errores
+│           ├── db.js                   # un pool de conexiones por perfil, cada uno con su rol
+│           ├── auth.js                 # POST /login, POST /logout y el middleware requiere(...)
+│           ├── validar.js              # valida la forma de los datos (400)
+│           ├── errores.js              # errores de PostgreSQL (SQLSTATE) → códigos HTTP
+│           ├── openapi.js              # definición general de OpenAPI
+│           └── rutas/                  # libros, lectores, prestamos, reportes y cuentas
 ├── entregas/
 │   ├── S16/
 │   │   ├── consultas.sql               # las 11 consultas de la parte A (esquema tienda)
@@ -55,14 +76,15 @@ El esquema de la biblioteca como script de arranque del entorno Docker y la carg
         ├── 06-reportes-parte-b.txt     # reportes sobre una base creada con el init del Hito 3 (S16)
         ├── 07-migracion-hito3.txt      # salida de la migración normalizacion.sql (Hito 3)
         ├── 08-reportes-hito3.txt       # reportes sobre la base ya migrada (Hito 3)
-        └── 09-pruebas-programacion-hito4.txt  # pruebas de funciones, procedimientos y trigger (Hito 4)
+        ├── 09-pruebas-programacion-hito4.txt  # pruebas de funciones, procedimientos y trigger (Hito 4)
+        └── 10-pruebas-permisos-hito5.txt      # batería de 93 pruebas de permisos de los roles (Hito 5)
 ```
 
 ## Guía de ejecución
 
 ### 1. Inicialización del entorno (Docker)
 
-El esquema y los roles se ejecutan automáticamente al levantar PostgreSQL con la carpeta de datos vacía.
+El esquema y los roles se ejecutan automáticamente al levantar PostgreSQL con la carpeta de datos vacía. Desde el Hito 4 corre también `03_programacion.sql` y desde el Hito 5 `04_vistas-api.sql`, `05_roles.sql` y `06_cuentas-prueba.sql` (sección 7).
 
 ```bash
 # Reiniciar contenedores y limpiar datos antiguos
@@ -125,7 +147,7 @@ cmd /c "docker compose exec -T postgres psql -U curso -d curso -P pager=off -f /
 
 ### 4. Guardar la salida de cada carga (`docs/salidas/`)
 
-Los archivos `01` a `05` de `docs/salidas/` se generan con la base recién creada (sección 1), en este orden. `cmd /c` guarda el texto tal como lo entrega `psql` y conserva las tildes; con `Out-File` salen dañadas. La salida `06` se guarda con el comando de la sección 3, las salidas `07` y `08` con los comandos de la sección 5, y la `09` con el de la sección 6.
+Los archivos `01` a `05` de `docs/salidas/` se generan con la base recién creada (sección 1), en este orden. `cmd /c` guarda el texto tal como lo entrega `psql` y conserva las tildes; con `Out-File` salen dañadas. La salida `06` se guarda con el comando de la sección 3, las salidas `07` y `08` con los comandos de la sección 5, la `09` con el de la sección 6 y la `10` con el de la sección 7.
 
 ```powershell
 New-Item -ItemType Directory -Force docs\salidas
@@ -247,6 +269,89 @@ docker compose cp postgres:/tmp/09.txt docs\salidas\09-pruebas-programacion-hito
 ```
 
 Los números de `id_prestamo` y de ejemplar que aparecen en los mensajes cambian de una corrida a otra (son identidades de la base); lo que debe coincidir es qué casos pasan y cuáles fallan.
+
+### 7. Hito 5: vistas, roles y cuentas de prueba (S25)
+
+`postgres/init/04_vistas-api.sql`, `05_roles.sql` y `06_cuentas-prueba.sql` son copias idénticas de `vistas-funciones-api.sql`, `roles.sql` y `cuentas-prueba.sql` (en `postgres/scripts/`). En una base nueva (sección 1) corren solas, en ese orden, después de `03_programacion.sql`. En una base que ya existe se aplican a mano:
+
+```bash
+docker compose exec postgres psql -U curso -d curso -v ON_ERROR_STOP=1 -f /scripts/vistas-funciones-api.sql
+docker compose exec postgres psql -U curso -d curso -v ON_ERROR_STOP=1 -f /scripts/roles.sql
+docker compose exec postgres psql -U curso -d curso -v ON_ERROR_STOP=1 -f /scripts/cuentas-prueba.sql
+```
+
+**Reglas de repetición.**
+
+- `roles.sql` y `cuentas-prueba.sql` se pueden repetir (el primero borra y recrea los roles; el segundo no toca las cuentas que ya existen).
+- Si se vuelve a correr `01_esquema.sql` (borra el esquema) o `03_programacion.sql` (devuelve los procedimientos a `SECURITY INVOKER`), hay que repetir `vistas-funciones-api.sql` y después `roles.sql`.
+- Los roles son del **servidor**, no de una base. Si existe una base `copia` con permisos para ellos, `roles.sql` falla en `DROP ROLE` hasta que esa base se borre (`DROP DATABASE copia`).
+
+**Comprobar los roles y las cuentas.** Deben salir 5 roles con `rolsuper = f` y las 3 cuentas del personal:
+
+```bash
+docker compose exec postgres psql -U curso -d curso \
+  -c "SELECT rolname, rolsuper FROM pg_roles WHERE rolname LIKE 'biblio_%' ORDER BY rolname;" \
+  -c "SELECT c.usuario, r.nombre AS perfil FROM biblioteca.cuenta c JOIN biblioteca.rol r USING (id_rol) WHERE c.usuario IN ('jorge','marta','lucia') ORDER BY c.usuario;"
+```
+
+**Correr las pruebas de permisos.** `pruebas-permisos.sql` crea sus propios datos (cuentas y libros con prefijo `zz`), prueba cada rol con `SET ROLE` y termina en `ROLLBACK`, así que no deja nada en la base y se puede repetir. Cada línea dice `OK` o `FALLO`; si hay algún `FALLO`, `psql` termina con un código distinto de 0. La última línea debe ser `RESUMEN: 93 pruebas, 0 fallos`.
+
+```bash
+docker compose exec postgres psql -U curso -d curso -P pager=off -f /scripts/pruebas-permisos.sql
+```
+
+**Ojo con el orden:** correrla **antes** de cargar `datos-prueba.sql`. La batería usa el documento `9000000001` para su cuenta `zz_admin` y `datos-prueba.sql` lo usa para `bib_prueba`; si ya se cargaron los datos de prueba, el script se detiene con `duplicate key value violates unique constraint "cuenta_documento_key"`. Si hace falta correrla con los datos cargados, se cambia el prefijo `90000000` por otro (por ejemplo `91000000`) en todo el script.
+
+**Guardar la salida (`10`).** Igual que en la sección 6, se juntan los dos flujos dentro del contenedor y se copia el archivo:
+
+```powershell
+docker compose exec -T postgres sh -c "psql -U curso -d curso -P pager=off -f /scripts/pruebas-permisos.sql > /tmp/10.txt 2>&1"
+docker compose cp postgres:/tmp/10.txt docs\salidas\10-pruebas-permisos-hito5.txt
+```
+
+### 8. Hito 5: la API REST (S26)
+
+El servicio `node` del `docker-compose.yml` monta `node/proyecto/`, y ahí vive la API. Requiere la base con las secciones 1 y 7 hechas (los roles `biblio_*` y las cuentas de prueba). Para que `pruebas.http` complete sus casos de mora, además las cargas limpias y `datos-prueba.sql` (sección 3).
+
+```bash
+# 1. Copiar el CONTENIDO de la carpeta de la API en node/proyecto/ (package.json debe quedar en node/proyecto/package.json)
+cp -R <ruta>/api-biblioteca/. node/proyecto/
+#    en PowerShell: Copy-Item -Recurse -Force <ruta>\api-biblioteca\* node\proyecto\
+
+# 2. Arrancar (o reiniciar) el contenedor: hace npm install y npm run dev
+docker compose up -d node
+docker compose restart node
+docker compose logs -f node
+```
+
+En los logs debe aparecer, con los cinco roles conectados y ninguno superusuario:
+
+```
+Verificando las conexiones a PostgreSQL...
+  autenticador  → rol biblio_autenticador
+  lector        → rol biblio_lector
+  bibliotecario → rol biblio_bibliotecario
+  administrador → rol biblio_administrador
+  auditor       → rol biblio_auditor
+API en http://localhost:3000  ·  documentación en http://localhost:3000/docs
+```
+
+Si aparece `No se pudo conectar el perfil ...`, falta correr `roles.sql`. Con `npm run dev` el servidor se reinicia solo cada vez que se guarda un archivo de `src/`, y las sesiones (que están en memoria) se pierden. La documentación interactiva (Scalar) está en `http://localhost:3000/docs` y el JSON de OpenAPI en `http://localhost:3000/openapi.json`. El detalle de la API (endpoints, errores, variables de entorno, decisiones y límites) está en `node/proyecto/README.md`, y los endpoints también en la sección [API REST (Hito 5)](#api-rest-hito-5).
+
+### 9. Cómo verificar que todo funciona
+
+Se hace sobre la base recién creada, en este orden. Cada paso dice qué debe verse.
+
+1. **Base nueva con el init completo** (sección 1: `docker compose down`, vaciar `postgres/data/`, `docker compose up -d postgres`). Comprobar con la consulta de la sección 7: 5 roles `biblio_*` con `rolsuper = f` y las cuentas `jorge`, `marta` y `lucia`.
+2. **Pruebas de permisos** (sección 7), todavía sin datos de prueba: la última línea debe ser `RESUMEN: 93 pruebas, 0 fallos`.
+3. **Cargas y datos de prueba** (secciones 2 y 3): `carga-libros.sql`, `carga-lectores.sql` y `datos-prueba.sql`. Los reportes de `reportes.sql` deben dar 22, 2, 3 y 4 filas.
+4. **Levantar la API** (sección 8): en el log, los cinco perfiles conectados con roles `biblio_*` (ninguno `curso`) y la línea `API en http://localhost:3000`.
+5. **Documentación:** abrir `http://localhost:3000/docs`. Deben verse los grupos Sesión, Libros, Lectores, Préstamos, Reportes y Cuentas. Hacer `POST /login` con `marta` / `biblioteca2026`, copiar el token, pegarlo como *Bearer* y probar `GET /libros` con "Test Request".
+6. **Colección de pruebas:** abrir `node/proyecto/pruebas.http` en VS Code (extensión REST Client) y ejecutar las peticiones **en orden, de arriba abajo**. Cada petición anota el estado que debe devolver (`→ 201`); ninguna debe responder 500. Se puede repetir sin reiniciar la base porque usa datos al azar.
+7. **Los reportes por la API deben coincidir con los de SQL:** con el token de `lucia`, `GET /reportes/top-libros` devuelve 22 filas, `lectores-que-mas-leen` 2, `morosos` 3 y `avisos-mora` 4.
+8. **Seguridad en las dos capas:** con el token de un lector, `GET /lectores` responde 403; con `marta`, `GET /reportes/morosos` responde 403; sin token, cualquier ruta responde 401; y `GET /mis-prestamos` de un lector solo devuelve sus propios préstamos.
+9. **La GUI no toca la base:** el único código que se conecta a PostgreSQL es `node/proyecto/src/db.js`; `public/` solo puede llamar a la API con `fetch`.
+10. **Evidencia:** guardar la salida `10` (sección 7) y los pantallazos o el video de la colección `pruebas.http` ejecutada.
 
 ## Mapeo CSV → esquema propio
 
@@ -444,6 +549,18 @@ Resultado con los datos de prueba: el reporte 1 devuelve 22 filas, el 2 devuelve
 | El init crea la base con la lógica incluida | `postgres/init/03_programacion.sql`, probado en una base vacía (sección 6 de la guía) | S22 |
 | Evidencia de funcionamiento | Salida `docs/salidas/09-pruebas-programacion-hito4.txt`; video o pantallazos: https://youtu.be/vxqt8317l5E | S22 |
 
+## Checkpoint del Hito 5
+
+| Pieza | Dónde quedó | Sesión |
+|---|---|---|
+| Un rol de PostgreSQL por perfil con privilegios mínimos | `postgres/scripts/roles.sql` (copia en `init/05_roles.sql`); matriz en [Roles, vistas y permisos](#roles-vistas-y-permisos-hito-5); 93 pruebas en `pruebas-permisos.sql`, salida `docs/salidas/10-pruebas-permisos-hito5.txt` | S25 |
+| Vistas, funciones y procedimientos que la API puede llamar | `postgres/scripts/vistas-funciones-api.sql` (copia en `init/04_vistas-api.sql`) | S25 |
+| Login con contraseñas hasheadas (bcrypt con sal) | `cuentas-prueba.sql` y `cuenta_para_login` en la base; `node/proyecto/src/auth.js` con `bcryptjs` | S25, S26 |
+| La API cubre libros, lectores, préstamos, devoluciones, reportes y cuentas | `node/proyecto/src/rutas/`; tabla de endpoints en [API REST (Hito 5)](#api-rest-hito-5) | S26 |
+| Documentación OpenAPI completa y accesible | `http://localhost:3000/docs` (Scalar) y `/openapi.json`; comentarios `@openapi` en cada ruta | S26 |
+| La GUI no accede directo a PostgreSQL | Solo `node/proyecto/src/db.js` se conecta a la base; `public/` se sirve desde el mismo servidor que la API | S26 |
+| Colección de pruebas por perfil | `node/proyecto/pruebas.http` (casos que pasan y casos 401, 403, 404, 409 y 422); guía de verificación en la sección 9 | S26 |
+
 ## Decisiones de diseño
 
 - **Bitácora fuera del modelo.** `carga.rechazo_carga` vive en un esquema aparte (`carga`) para no alterar el modelo de la biblioteca. Las tablas de paso son temporales y se borran al terminar cada carga.
@@ -460,6 +577,15 @@ Resultado con los datos de prueba: el reporte 1 devuelve 22 filas, el 2 devuelve
 - **Correo único.** `cuenta_correo_uq` es un índice único sobre `lower(correo)`: `Ana@x.co` y `ana@x.co` son el mismo correo, igual que en la carga.
 - **Índices en las llaves foráneas** `ejemplar(id_libro)`, `prestamo(id_ejemplar)` y `prestamo(id_usuario_lector)`. PostgreSQL no los crea solo; el DBMS los mantiene, por eso no son redundancia del modelo.
 - **Regla de préstamo único por ejemplar (Hito 4).** Respaldada en la base con el trigger `prestamo_validar_trg` (`BEFORE INSERT ON prestamo`), que impide prestar copias con préstamo abierto o fuera de estado `bueno`.
+- **Un rol de PostgreSQL por perfil (Hito 5).** `biblio_lector`, `biblio_bibliotecario`, `biblio_administrador` y `biblio_auditor`, más `biblio_autenticador` que solo puede leer el hash para el login. Ninguno es superusuario ni dueño de nada; la API se niega a arrancar si alguno lo fuera y nunca se conecta como `curso`.
+- **Escritura de cuentas y lectores solo por procedimientos.** `cuenta` mezcla lectores y personal, y un permiso por columna no distingue filas: con `UPDATE` sobre `cuenta`, un bibliotecario podría cambiar a un administrador. Por eso `crear_lector`, `editar_lector`, `inactivar_lector` y los tres procedimientos de cuentas de bibliotecario son `SECURITY DEFINER` y revisan el rol de la cuenta destino. El bibliotecario no tiene acceso a la tabla `cuenta`.
+- **Reglas de mora escritas dentro de la vista `lectores`.** Una vista lee las tablas con los permisos de su dueño pero ejecuta las funciones con los permisos de quien la consulta, y el bibliotecario no tiene `EXECUTE` sobre `lector_en_mora`.
+- **Contraseñas con bcrypt calculado por la API** (costo 10). La base rechaza cualquier contraseña que no tenga forma de hash bcrypt. Al iniciar sesión, un usuario inexistente se compara contra un hash falso para que no se pueda saber por el tiempo de respuesta qué usuarios existen.
+- **Quien registra es la sesión.** Los procedimientos reciben `p_id_registra` y solo validan que sea personal activo, no que sea quien llama; la API pasa siempre el `id_usuario` de la sesión y nunca uno del cuerpo de la petición. Lo mismo con `mis_prestamos`.
+- **Seguridad en dos capas.** La API decide qué perfil usa cada ruta (401 y 403) y la base decide qué puede hacer cada rol (`permission denied`). Si una ruta se programa mal, la base responde 403 en vez de obedecer.
+- **Un préstamo bloquea la copia.** La API hace `SELECT ... FOR UPDATE` sobre el ejemplar antes de llamar a `registrar_prestamo`. Sin eso, dos préstamos simultáneos de la misma copia pasaban los dos la validación (cada uno no ve todavía el `INSERT` del otro) y se creaban los dos.
+- **Bajas como inactivación.** Libros, lectores y cuentas de bibliotecario no se borran: se marcan inactivos y se conserva el historial. Al desactivar un lector o una cuenta, la API cierra sus sesiones abiertas.
+- **Sesión simple.** Token aleatorio guardado en memoria; se pierde al reiniciar el servidor. El proyecto no pide JWT ni OAuth.
 
 ## Lógica en la base de datos
 
@@ -472,6 +598,143 @@ Objetos definidos en `postgres/scripts/programacion.sql` (y replicados en `postg
 | `validar_prestamo()` / `prestamo_validar_trg` | Trigger (`PL/pgSQL`)       | `prestamo` (`BEFORE INSERT`) | Impide que un ejemplar tenga dos préstamos abiertos simultáneos o se preste si su libro está inactivo o su estado físico no es `bueno`, y rechaza una `fecha_limite` anterior a la `fecha_prestamo`, incluso en `INSERT` directos.             |
 | `registrar_prestamo(...)`                     | Procedimiento (`PL/pgSQL`) | —                            | Valida cuenta activa del lector, ausencia de mora, permisos de `bibliotecario`/`administrador` y disponibilidad del ejemplar antes de insertar el préstamo (14 días por defecto). |
 | `registrar_devolucion(...)`                   | Procedimiento (`PL/pgSQL`) | —                            | Valida permisos del personal y que el préstamo siga abierto, registra la fila en `devolucion` y actualiza `ejemplar.estado` si la copia regresa `dañado` o `perdido`.             |
+
+Desde el Hito 5, `vistas-funciones-api.sql` cambia `registrar_prestamo` y `registrar_devolucion` a `SECURITY DEFINER` para que el rol del bibliotecario pueda llamarlos sin tener acceso a las tablas `prestamo` y `devolucion`. Por eso, si se vuelve a correr `programacion.sql`, hay que repetir `vistas-funciones-api.sql` y `roles.sql` (sección 7 de la guía).
+
+## Roles, vistas y permisos (Hito 5)
+
+Objetos definidos en `postgres/scripts/vistas-funciones-api.sql` y `roles.sql` (replicados en `postgres/init/04_vistas-api.sql` y `05_roles.sql`). Los roles de PostgreSQL son por **perfil**, no por persona: todos los lectores comparten `biblio_lector`.
+
+### Roles de PostgreSQL (contraseñas de desarrollo)
+
+Todos son `LOGIN`, `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION` y no son dueños de ninguna tabla ni rutina (el dueño es `curso`).
+
+| Rol | Contraseña | Para qué |
+|---|---|---|
+| `biblio_lector` | `lector2026` | Perfil lector |
+| `biblio_bibliotecario` | `bibliotecario2026` | Perfil bibliotecario |
+| `biblio_administrador` | `administrador2026` | Perfil administrador |
+| `biblio_auditor` | `auditor2026` | Perfil auditor |
+| `biblio_autenticador` | `autenticador2026` | Solo el login: puede ejecutar `cuenta_para_login` |
+
+La API lee estas contraseñas de variables de entorno (`DB_USUARIO_<PERFIL>`, `DB_CLAVE_<PERFIL>`) con estos valores por defecto.
+
+### Matriz de permisos
+
+`S` = SELECT, `I` = INSERT, `U` = UPDATE, `E` = EXECUTE, `—` = nada. A `PUBLIC` se le quita `EXECUTE` sobre todas las rutinas del esquema, y los cinco roles tienen `USAGE` en el esquema `biblioteca`.
+
+| Objeto | lector | bibliotecario | administrador | auditor | autenticador |
+|---|---|---|---|---|---|
+| Tablas `rol`, `cuenta`, `prestamo`, `devolucion` | — | — | — | — | — |
+| `categoria` | — | S, I | — | — | — |
+| `libro` | — | S, I, U (sin DELETE) | — | — | — |
+| `ejemplar` | — | S, I, U(estado) | — | — | — |
+| `libro_disponibilidad`, `ejemplar_con_disponibilidad` | — | S | — | — | — |
+| `catalogo` | S | S | — | — | — |
+| `lectores`, `prestamo_detalle` | — | S | — | — | — |
+| `cuenta_bibliotecario` | — | — | S | — | — |
+| `top_libros`, `lectores_que_mas_leen`, `morosos`, `avisos_mora` | — | — | — | S | — |
+| `cuenta_para_login(varchar)` | — | — | — | — | E |
+| `mis_prestamos(integer)` | E | — | — | — | — |
+| `registrar_prestamo`, `registrar_devolucion` | — | E | — | — | — |
+| `crear_lector`, `editar_lector`, `inactivar_lector` | — | E | — | — | — |
+| `crear_cuenta_bibliotecario`, `editar_cuenta_bibliotecario`, `cambiar_estado_cuenta_bibliotecario` | — | — | E | — | — |
+| Funciones internas (`ejemplar_disponible`, `lector_en_mora`, `validar_prestamo`, `exigir_rol_activo`, `validar_datos_cuenta`, `exigir_hash_bcrypt`) | — | — | — | — | — |
+
+### Vistas
+
+| Vista | Qué devuelve | La lee |
+|---|---|---|
+| `catalogo` | Libros activos con categoría, número de ejemplares y disponibles | lector, bibliotecario |
+| `lectores` | Lectores con su estado (`activa`) y si están en mora (`en_mora`) | bibliotecario |
+| `prestamo_detalle` | Cada préstamo con lector, libro, ejemplar, estado (`en_uso` o `devuelto`) y `en_mora` | bibliotecario |
+| `cuenta_bibliotecario` | Solo las cuentas de bibliotecario, sin contraseña | administrador |
+| `top_libros`, `lectores_que_mas_leen`, `morosos`, `avisos_mora` | Los cuatro reportes del Hito 2 convertidos en vistas | auditor |
+
+### Funciones y procedimientos
+
+| Rutina | Rol que la ejecuta | Qué hace |
+|---|---|---|
+| `cuenta_para_login(usuario)` | autenticador | Devuelve el hash y el perfil de una cuenta **activa**; usuario inexistente y cuenta desactivada dan 0 filas |
+| `mis_prestamos(id_usuario)` | lector | Historial de préstamos de ese usuario, con su mora |
+| `registrar_prestamo`, `registrar_devolucion` | bibliotecario | Los del Hito 4, ahora `SECURITY DEFINER` |
+| `crear_lector`, `editar_lector`, `inactivar_lector` | bibliotecario | Alta, edición y baja de cuentas con rol lector; `P0002` si el documento no es de un lector |
+| `crear_cuenta_bibliotecario`, `editar_cuenta_bibliotecario`, `cambiar_estado_cuenta_bibliotecario` | administrador | Alta, edición y activación de cuentas de bibliotecario; rechazan contraseñas que no sean un hash bcrypt |
+
+El bibliotecario también escribe directo (sin procedimiento) en `libro` (la baja es `UPDATE libro SET activo = false`; no tiene `DELETE`), `categoria` y `ejemplar` (`INSERT` y solo la columna `estado`).
+
+### Cuentas de prueba
+
+| Usuario | Perfil | Contraseña |
+|---|---|---|
+| `jorge` | administrador | `biblioteca2026` |
+| `marta` | bibliotecario | `biblioteca2026` |
+| `lucia` | auditor | `biblioteca2026` |
+| el documento del lector (por ejemplo `1000000001`) | lector | su documento (contraseña inicial de la carga CSV) |
+
+Los lectores existen solo si se corrió `carga-lectores.sql`. Todas las contraseñas se guardan con hash bcrypt con sal, nunca en texto plano.
+
+## API REST (Hito 5)
+
+API en Node.js (Express 5) en `node/proyecto/`, sobre el esquema `biblioteca`. Cada petición se ejecuta en PostgreSQL **con el rol del perfil de quien inició sesión**; las reglas de negocio las valida la base y la API traduce sus errores a códigos HTTP. Cómo levantarla y verificarla: secciones 8 y 9 de la guía. Documentación interactiva en `http://localhost:3000/docs`.
+
+### Endpoints
+
+Sin token responden **401**; con un perfil que no corresponde, **403**.
+
+| Método y ruta | Perfil | Qué hace en la base | Respuestas |
+|---|---|---|---|
+| `POST /login` | — | `cuenta_para_login` + `bcrypt.compare`; devuelve un token | 200, 400, 401 |
+| `POST /logout` | cualquiera | Cierra la sesión | 204 |
+| `GET /libros?q=` | lector, bibliotecario | `SELECT` en `catalogo` (título, autor o categoría) | 200 |
+| `GET /libros/{isbn}` | lector, bibliotecario | Un libro activo de `catalogo` | 200, 404 |
+| `POST /libros` | bibliotecario | Categoría (si no existe) + `INSERT` en `libro` + copias en `ejemplar`, en una transacción | 201, 400, 409 |
+| `PUT /libros/{isbn}` | bibliotecario | `UPDATE libro` | 200, 400, 404 |
+| `DELETE /libros/{isbn}` | bibliotecario | `UPDATE libro SET activo = false` | 204, 404 |
+| `GET /libros/{isbn}/ejemplares` | bibliotecario | Copias con su disponibilidad (`ejemplar_con_disponibilidad`) | 200, 404 |
+| `POST /libros/{isbn}/ejemplares` | bibliotecario | `INSERT` de copias nuevas | 201, 400, 404 |
+| `PATCH /ejemplares/{id}` | bibliotecario | `UPDATE ejemplar SET estado` | 200, 400, 404 |
+| `GET /lectores?q=` | bibliotecario | `SELECT` en `lectores` | 200 |
+| `GET /lectores/{documento}` | bibliotecario | Un lector | 200, 404 |
+| `POST /lectores` | bibliotecario | `CALL crear_lector` (la API calcula el hash de la clave inicial, que es el documento) | 201, 400, 409, 422 |
+| `PUT /lectores/{documento}` | bibliotecario | `CALL editar_lector` | 200, 400, 404, 409, 422 |
+| `DELETE /lectores/{documento}` | bibliotecario | `CALL inactivar_lector` y cierre de sus sesiones | 204, 404 |
+| `GET /prestamos?abiertos=&documento=` | bibliotecario | `SELECT` en `prestamo_detalle` | 200, 400 |
+| `POST /prestamos` | bibliotecario | Busca lector y ejemplar, bloquea la copia y llama `registrar_prestamo` con el id de la sesión | 201, 400, 404, 422 |
+| `POST /prestamos/{id}/devolucion` | bibliotecario | `CALL registrar_devolucion` con el id de la sesión | 200, 400, 404, 422 |
+| `GET /mis-prestamos` | lector | `SELECT * FROM mis_prestamos($1)` con el `id_usuario` de la sesión | 200 |
+| `GET /reportes` | auditor | Lista de reportes | 200 |
+| `GET /reportes/{nombre}` | auditor | Lista cerrada: `top-libros`, `lectores-que-mas-leen`, `morosos`, `avisos-mora` → su vista | 200, 404 |
+| `GET /cuentas`, `GET /cuentas/{id}` | administrador | `SELECT` en `cuenta_bibliotecario` | 200, 400, 404 |
+| `POST /cuentas` | administrador | `bcrypt.hash` + `CALL crear_cuenta_bibliotecario` (clave de 8 caracteres o más) | 201, 400, 409, 422 |
+| `PUT /cuentas/{id}` | administrador | `CALL editar_cuenta_bibliotecario` | 200, 400, 404, 409, 422 |
+| `PATCH /cuentas/{id}` | administrador | `CALL cambiar_estado_cuenta_bibliotecario` (`{"activa": false}`) y cierre de sus sesiones | 200, 400, 404 |
+
+La carga masiva por CSV no se expone como endpoint: sigue siendo el script SQL del Hito 2 (`carga-libros.sql` y `carga-lectores.sql`).
+
+### Códigos de error
+
+Todo error es JSON: `{ "error": "mensaje", "detalle": "..." }` (el `detalle` solo en errores de restricciones de la base).
+
+| Código | Cuándo |
+|---|---|
+| 400 | Falta un campo, tiene un tipo equivocado, un id no es un número, o una restricción de la tabla lo rechaza (ISBN sin 13 dígitos, año fuera de rango, estado inválido) |
+| 401 | Sin token, token inválido, credenciales incorrectas o cuenta desactivada |
+| 403 | El perfil no puede hacer la operación |
+| 404 | No existe el recurso (libro, lector, ejemplar, préstamo, cuenta o reporte) |
+| 409 | Valor repetido (ISBN, documento, correo, usuario) |
+| 422 | Una regla de negocio de la base lo impide (lector en mora, copia prestada o dañada, correo inválido...). El mensaje es el del procedimiento |
+| 500 | Error inesperado del servidor; el detalle solo queda en el log |
+
+### Límites conocidos
+
+- **Los roles son por perfil, no por persona.** La base no puede impedir que `biblio_lector` llame `mis_prestamos(otro_id)`; lo garantiza la API, que toma el id siempre de la sesión.
+- **`p_id_registra`:** la base valida que sea personal activo con el rol correcto, pero no que sea quien llama; la API pasa siempre el id de la sesión.
+- **Los procedimientos `SECURITY DEFINER` corren con los permisos de `curso`**, por eso llevan `search_path` fijo (`biblioteca, pg_temp`) y `PUBLIC` no tiene `EXECUTE`.
+- **No hay máximo de 3 préstamos simultáneos por lector:** la regla por defecto del documento del proyecto (sección 3.2) no está en `registrar_prestamo` ni en la API.
+- **El bloqueo de la copia está en la API, no en la base.** Un `INSERT` directo desde otra herramienta podría duplicar un préstamo abierto. Para blindar también la base, `validar_prestamo` puede bloquear la fila de la copia al empezar: `PERFORM 1 FROM ejemplar WHERE id_ejemplar = NEW.id_ejemplar FOR UPDATE;`.
+- **Las sesiones están en memoria:** se pierden al reiniciar el servidor, y no hay límite de intentos de login.
+- **La contraseña inicial de los lectores es su documento:** válido para el curso, no para un servidor real.
 
 ## Archivos de salida
 
@@ -488,5 +751,6 @@ Los registros de consola de `psql` están en `docs/salidas/`:
 | `07-migracion-hito3.txt`             | Evidencia, verificación y resultado de la migración `normalizacion.sql` (Hito 3)                |
 | `08-reportes-hito3.txt`              | Los cuatro reportes sobre la base ya migrada (22, 2, 3 y 4 filas)                               |
 | `09-pruebas-programacion-hito4.txt`  | Pruebas de funciones, procedimientos y trigger (casos válidos y rechazados)                     |
+| `10-pruebas-permisos-hito5.txt`      | Batería de 93 pruebas de permisos de los roles (`RESUMEN: 93 pruebas, 0 fallos`)                |
 
 La tabla de verificación de la parte B de S16 está en `entregas/S16/verificacion-parte-b.md`.
