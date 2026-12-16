@@ -1,7 +1,35 @@
-# S14, S16, S19, S20, S22, S25 y S26 / Hitos 2, 3, 4 y 5: Esquema, carga desde CSV, reportes, normalización, lógica en la base de datos, roles y API REST
+# SISTEMA DE GESTIÓN DE BIBLIOTECA: S14, S16, S19, S20, S22, S25 y S26 / Hitos 2, 3, 4, 5 y 6: Esquema, carga desde CSV, reportes, normalización, lógica en la base de datos, roles, API REST e interfaz de usuario
 
 **Asignatura:** Bases de Datos (750006C), Universidad del Valle
 **Sesiones 14, 16, 19, 20, 22, 25 y 26** · Grupo 2
+
+## Inicio rápido
+
+**Requisitos:** Git y Docker Desktop (con Docker Compose). Puertos libres: 5432, 5050 y 3000.
+
+```bash
+git clone https://github.com/AlejandroVS-code/Proyecto_BD_biblioteca.git
+cd Proyecto_BD_biblioteca
+
+# 1. Levantar base de datos, pgAdmin y API/GUI. El esquema, los roles y las cuentas se crean solos.
+docker compose up -d
+
+# 2. Importar los datos semilla (libros, lectores y préstamos de prueba), en este orden
+docker compose exec postgres psql -U curso -d curso -f /scripts/carga-libros.sql
+docker compose exec postgres psql -U curso -d curso -f /scripts/carga-lectores.sql
+docker compose exec postgres psql -U curso -d curso -f /scripts/datos-prueba.sql
+
+# 3. Esperar a que la API arranque (la primera vez instala dependencias)
+docker compose logs -f node
+```
+
+| Servicio | Dirección | Acceso |
+|---|---|---|
+| Aplicación web (GUI) | http://localhost:3000 | `marta`, `jorge` o `lucia` / `biblioteca2026` |
+| Documentación de la API | http://localhost:3000/docs | token obtenido con `POST /login` |
+| pgAdmin | http://localhost:5050 | contraseña de la base: `curso` |
+
+Los CSV semilla están en `postgres/scripts/datos/`. Para empezar de cero: `docker compose down`, borrar `postgres/data/` y repetir los pasos. La presentación del proyecto es [`Presentacion_Final_Grupo02.pdf`](Presentacion_Final_Grupo02.pdf).
 
 ## Integrantes del equipo
 
@@ -14,13 +42,24 @@
 
 ## Qué contiene este repositorio
 
-El esquema de la biblioteca como script de arranque del entorno Docker y la carga de los CSV semilla (libros y lectores), incluidos los archivos con errores intencionales. La carga sigue el patrón **tabla de paso → validación → tabla final → bitácora de rechazos**, todo dentro de una transacción. Para S16 incluye además los datos de prueba y los cuatro reportes de préstamos (más prestados, lectores que más leen, morosos y préstamos en mora), con su tabla de verificación. Para S19 y S20 (Hito 3) incluye el análisis de normalización del esquema, el esquema ya normalizado, la migración `normalizacion.sql` que lleva una base del Hito 2 a ese esquema y el documento de normalización. Para S22 (Hito 4) incluye la lógica de negocio dentro de la base: dos funciones de apoyo, el trigger `prestamo_validar_trg` y los procedimientos `registrar_prestamo` y `registrar_devolucion` (`programacion.sql`), con sus pruebas (`pruebas-programacion.sql`) y la salida de esas pruebas. Para S25 y S26 (Hito 5) incluye la seguridad y la API: las vistas, funciones y procedimientos que la API puede llamar (`vistas-funciones-api.sql`), un rol de PostgreSQL por perfil con privilegios mínimos (`roles.sql`) con su batería de 93 pruebas (`pruebas-permisos.sql`), las cuentas de prueba con contraseña bcrypt (`cuentas-prueba.sql`) y la API REST en Node.js (Express) con documentación OpenAPI y su colección de pruebas (`pruebas.http`).
+El esquema de la biblioteca como script de arranque del entorno Docker y la carga de los CSV semilla (libros y lectores), incluidos los archivos con errores intencionales. La carga sigue el patrón **tabla de paso → validación → tabla final → bitácora de rechazos**, todo dentro de una transacción. Para S16 incluye además los datos de prueba y los cuatro reportes de préstamos (más prestados, lectores que más leen, morosos y préstamos en mora), con su tabla de verificación. Para S19 y S20 (Hito 3) incluye el análisis de normalización del esquema, el esquema ya normalizado, la migración `normalizacion.sql` que lleva una base del Hito 2 a ese esquema y el documento de normalización. Para S22 (Hito 4) incluye la lógica de negocio dentro de la base: dos funciones de apoyo, el trigger `prestamo_validar_trg` y los procedimientos `registrar_prestamo` y `registrar_devolucion` (`programacion.sql`), con sus pruebas (`pruebas-programacion.sql`) y la salida de esas pruebas. Para S25 y S26 (Hito 5) incluye la seguridad y la API: las vistas, funciones y procedimientos que la API puede llamar (`vistas-funciones-api.sql`), un rol de PostgreSQL por perfil con privilegios mínimos (`roles.sql`) con su batería de 93 pruebas (`pruebas-permisos.sql`), las cuentas de prueba con contraseña bcrypt (`cuentas-prueba.sql`) y la API REST en Node.js (Express) con documentación OpenAPI y su colección de pruebas (`pruebas.http`). Para el Hito 6 incluye la interfaz de usuario web (`node/proyecto/public/`), hecha con HTML, CSS y JavaScript y servida por la misma API: una pantalla de inicio de sesión (`index.html`) y un panel (`panel.html`) que muestra las opciones según el perfil. La interfaz no se conecta a PostgreSQL: todo lo hace por HTTP contra la API.
+
+| Perfil | Qué puede hacer en la interfaz |
+|---|---|
+| Lector | Consultar el catálogo y ver sus préstamos |
+| Bibliotecario | Gestionar el catálogo, los ejemplares, los lectores y los préstamos |
+| Administrador | Gestionar las cuentas |
+| Auditor | Consultar los reportes |
+
+Para usarla, seguir el [Inicio rápido](#inicio-rápido) y abrir `http://localhost:3000`.
 
 ## Estructura
 
 ```
 .
 ├── README.md
+├── presentacion_final.pdf           # presentación del proyecto
+├── pgadmin/servers.json              # conexión precargada de pgAdmin
 ├── docker-compose.yml
 ├── postgres/
 │   ├── init/
@@ -49,7 +88,7 @@ El esquema de la biblioteca como script de arranque del entorno Docker y la carg
 │       ├── package.json                # dependencias con versión exacta; "dev" usa nodemon
 │       ├── README.md                   # detalle de la API: endpoints, errores, decisiones y límites
 │       ├── pruebas.http                # colección de pruebas por perfil (REST Client de VS Code)
-│       ├── public/index.html           # aquí va la GUI del Hito 6 (mismo origen que la API: sin CORS)
+│       ├── public/index.html           # GUI del Hito 6 (index.html, panel.html, app.js y styles.css)
 │       └── src/
 │           ├── app.js                  # arma Express: JSON, documentación, rutas, 404, errores
 │           ├── db.js                   # un pool de conexiones por perfil, cada uno con su rol
@@ -314,11 +353,7 @@ docker compose cp postgres:/tmp/10.txt docs\salidas\10-pruebas-permisos-hito5.tx
 El servicio `node` del `docker-compose.yml` monta `node/proyecto/`, y ahí vive la API. Requiere la base con las secciones 1 y 7 hechas (los roles `biblio_*` y las cuentas de prueba). Para que `pruebas.http` complete sus casos de mora, además las cargas limpias y `datos-prueba.sql` (sección 3).
 
 ```bash
-# 1. Copiar el CONTENIDO de la carpeta de la API en node/proyecto/ (package.json debe quedar en node/proyecto/package.json)
-cp -R <ruta>/api-biblioteca/. node/proyecto/
-#    en PowerShell: Copy-Item -Recurse -Force <ruta>\api-biblioteca\* node\proyecto\
-
-# 2. Arrancar (o reiniciar) el contenedor: hace npm install y npm run dev
+# Arrancar (o reiniciar) el contenedor: hace npm install y npm run dev
 docker compose up -d node
 docker compose restart node
 docker compose logs -f node
